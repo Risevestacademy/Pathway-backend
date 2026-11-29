@@ -7,6 +7,7 @@ import { ResourceRevisionStrategy } from './resource/resource.strategy';
 import { SkillRevisionStrategy } from './skill/skill.strategy';
 import { SourceRevisionStrategy } from './source/source.strategy';
 import { PathwayStepRevisionStrategy } from './pathway-step/pathway-step.strategy';
+import { PathwayStepTaskRevisionStrategy } from './pathway-step-task/pathway-step-task.strategy';
 
 /**
  * Register every strategy. Called by the module bootstrap provider.
@@ -35,4 +36,5 @@ export function registerStrategies(): void {
   registerStrategy(new PathwayRevisionStrategy());
   registerStrategy(new PathwayStageRevisionStrategy());
   registerStrategy(new PathwayStepRevisionStrategy());
+  registerStrategy(new PathwayStepTaskRevisionStrategy());
 }
