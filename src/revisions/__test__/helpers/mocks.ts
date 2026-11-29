@@ -89,6 +89,10 @@ export const makeTxMock = () => ({
     create: jest.fn(),
     delete: jest.fn(),
   },
+  pathwayStepTask: {
+    findUnique: jest.fn(),
+    update: jest.fn(),
+  },
   // ────────────────────────────────────────────────────────────────────
   review: { create: jest.fn() },
 });
