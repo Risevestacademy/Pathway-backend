@@ -23,7 +23,6 @@ export const PUBLISH_ORDER_CREATE: readonly ContentType[] = [
   'PATHWAY_STEP_TASK',
   'SOURCE',
   'OUTLOOK',
-  'STAGE_QUIZ',
   'QUIZ_QUESTION',
 ] as const;
 
@@ -48,7 +47,6 @@ export const PUBLISH_ORDER_UPDATE: readonly ContentType[] = [
   'CAREER',
   'SOURCE',
   'OUTLOOK',
-  'STAGE_QUIZ',
   'QUIZ_QUESTION',
 ] as const;
 

@@ -121,8 +121,9 @@ advisory, not a blocker.
   not on the step revision).
 - A `PATHWAY_STEP` revision owns the step's own fields and its skill/resource
   links.
-- `RESOURCE`, `SKILL`, `OUTLOOK`, `STAGE_QUIZ`, `QUIZ_QUESTION`,
-  `PATHWAY_STEP_TASK` are each their own root.
+- `RESOURCE`, `SKILL`, `OUTLOOK`, `QUIZ_QUESTION` and `PATHWAY_STEP_TASK`
+  are each their own root.
+- STAGE_QUIZ is not a revision root. It is created as a side effect of adding a QuizQuestion to a stage, and deleted when the last question is removed.
   - `SOURCE` is its own root. Outlook entries reference sources by real ID. A
     session that both creates a source and assigns it to an outlook row uses two
     revisions; the source must publish before the outlook (enforced by
@@ -158,6 +159,6 @@ makes any open revision against that root stale on submit and publish.
 
 ## Migration status
 
-This module serves `CAREER`, `RESOURCE`, `SKILL`, `SOURCE`, `OUTLOOK`, `PATHWAY`, `PATHWAY_STEP`, `PATHWAY_STAGE` and `PATHWAY_STEP_TASK`. The old module at
+This module serves `CAREER`, `RESOURCE`, `SKILL`, `SOURCE`, `OUTLOOK`, `PATHWAY`, `PATHWAY_STEP`, `PATHWAY_STAGE`, `PATHWAY_STEP_TASK` and `QUIZ_QUESTION`. The old module at
 `src/catalog/content-revisions/` is deprecated and will be deleted once the new
 system has been exercised in a real workflow. See its `DEPRECATED.md`.
