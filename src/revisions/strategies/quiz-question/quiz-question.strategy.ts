@@ -89,7 +89,7 @@ export class QuizQuestionRevisionStrategy implements RevisionStrategy<QuizQuesti
     snapshot: QuizQuestionSnapshot,
     _ctx: DiffContext,
   ): Promise<SectionChanges[]> {
-    return quizQuestionDiffSections(plan, this.titleFor(snapshot));
+    return quizQuestionDiffSections(plan, snapshot, this.titleFor(snapshot));
   }
 
   async apply(

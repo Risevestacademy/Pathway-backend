@@ -20,8 +20,8 @@ export type QuizOptionSnapshot = {
  * - `correctIndex` is the `order` of the correct option. It is the answer key:
  *   it must never reach a reviewer (see quiz-question.plan.ts and
  *   quiz-question.diff.ts).
- * - `options` are validated but not yet planned or applied; option edits are
- *   ignored until option editing lands.
+ * - `options` is the whole list, so a reorder is fully described. An option
+ *   without an `id` is new. Unlike question order, option order is editable.
  */
 export type QuizQuestionSnapshot = {
   schemaVersion: typeof QUIZ_QUESTION_SNAPSHOT_SCHEMA_VERSION;
