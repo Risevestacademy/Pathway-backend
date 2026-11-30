@@ -520,6 +520,9 @@ export class PublishingController {
       '',
       '**No status restriction.** Reads a session in any state, including ' +
         'PUBLISHED and CHANGES_REQUESTED.',
+      '',
+      '**Answer keys.** A QUIZ_QUESTION snapshot omits `correctIndex` unless ' +
+        'the caller is the session creator or ADMIN.',
     ].join('\n'),
   })
   @ApiParam({ name: 'sessionId', format: 'uuid' })
