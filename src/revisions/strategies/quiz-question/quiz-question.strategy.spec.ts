@@ -106,6 +106,7 @@ describe('QuizQuestionRevisionStrategy', () => {
         prompt: 'Prompt',
         stepId: 'Step',
         correctIndex: 'Answer',
+        text: 'Option text',
       });
     });
   });
@@ -155,6 +156,28 @@ describe('QuizQuestionRevisionStrategy', () => {
       ).toEqual([
         'options: must be a list of options with text and an integer order',
       ]);
+    });
+
+    it('reports two options sharing an order', () => {
+      const snapshot = baseSnapshot();
+      snapshot.options[2].order = 0;
+
+      expect(strategy.validate(snapshot)).toEqual([
+        'options.2: duplicate order of options.0',
+      ]);
+    });
+
+    it('reports two options sharing an id', () => {
+      expect(
+        strategy.validate({
+          ...baseSnapshot(),
+          options: [
+            { id: 'option-1', text: 'A', order: 0 },
+            { text: 'New', order: 1 },
+            { id: 'option-1', text: 'C', order: 2 },
+          ],
+        }),
+      ).toEqual(['options.2: duplicate id of options.0']);
     });
   });
 
@@ -215,6 +238,48 @@ describe('QuizQuestionRevisionStrategy', () => {
       ]);
     });
 
+    it('lists added, removed, moved and edited options', async () => {
+      const live = liveFromSnapshot(baseSnapshot());
+      const snapshot: QuizQuestionSnapshot = {
+        ...baseSnapshot(),
+        options: [
+          { id: 'option-1', text: 'Aye', order: 0 },
+          { id: 'option-2', text: 'B', order: 2 },
+          { id: 'option-3', text: 'C', order: 1 },
+          { text: 'E', order: 3 },
+        ],
+      };
+
+      expect(
+        await strategy.diff(strategy.plan(live, snapshot, 0), snapshot, ctx),
+      ).toEqual([
+        {
+          section: 'quizQuestions',
+          contentType: 'QUIZ_QUESTION',
+          changed: [
+            {
+              entityId: 'option-1',
+              entityTitle: 'Aye',
+              changes: [
+                {
+                  field: 'text',
+                  label: 'Option text',
+                  before: 'A',
+                  after: 'Aye',
+                },
+              ],
+            },
+          ],
+          added: [{ id: '', title: 'E' }],
+          removed: [{ id: 'option-4', title: 'D' }],
+          moved: [
+            { id: 'option-2', title: 'B', fromOrder: 1, toOrder: 2 },
+            { id: 'option-3', title: 'C', fromOrder: 2, toOrder: 1 },
+          ],
+        },
+      ]);
+    });
+
     it('returns no sections for an empty plan', async () => {
       expect(await strategy.diff(emptyPlan, baseSnapshot(), ctx)).toEqual([]);
     });
@@ -266,6 +331,34 @@ describe('QuizQuestionRevisionStrategy', () => {
 
       expect(json).toContain('"field":"correctIndex"');
       expect(json).not.toMatch(/"(before|after)":[23]\b/);
+    });
+
+    it('keeps the answer out of a diff that also edits options', async () => {
+      const withOptionEdits: QuizQuestionSnapshot = {
+        ...snapshot,
+        options: [
+          { id: 'option-1', text: 'A', order: 1 },
+          { id: 'option-2', text: 'B', order: 0 },
+          { id: 'option-3', text: 'C', order: 2 },
+          { text: 'E', order: 3 },
+        ],
+      };
+      const sections = await strategy.diff(
+        strategy.plan(live, withOptionEdits, 0),
+        withOptionEdits,
+        ctx,
+      );
+      const changes = sections.flatMap((s) =>
+        s.changed.flatMap((entity) => entity.changes),
+      );
+
+      expect(changes.find((c) => c.field === 'correctIndex')).toEqual({
+        field: 'correctIndex',
+        label: 'Answer',
+        before: undefined,
+        after: undefined,
+      });
+      expect(JSON.stringify(sections)).not.toContain('correctIndex":');
     });
   });
 
