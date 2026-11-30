@@ -254,6 +254,53 @@ describe('GET /admin/sessions/:id/snapshots (e2e)', () => {
     ).expect(200);
   });
 
+  it('hides a quiz answer key from a REVIEWER but not from the creator', async () => {
+    const snapshot = {
+      schemaVersion: 1,
+      prompt: 'What does fetch() return before the response has arrived?',
+      stepId: null,
+      order: 1,
+      correctIndex: 1,
+      options: [
+        { text: 'The response body', order: 0 },
+        { text: 'A Promise', order: 1 },
+      ],
+    };
+    const fixture = await seedSession(prisma, {
+      marker: `${marker}-answer-key`,
+      createdById: users.ids[Role.EDITOR],
+      contextId: null,
+      createCareer: true,
+      revisions: [
+        {
+          contentType: 'QUIZ_QUESTION',
+          contentId: '00000000-0000-4000-8000-000000000001',
+          snapshot,
+          baseVersion: 0,
+        },
+      ],
+    });
+    fixtures.push(fixture);
+
+    const asReviewer = await getSnapshotsApi(
+      app,
+      apiPrefix,
+      users.tokens[Role.REVIEWER],
+      fixture.sessionId,
+    ).expect(200);
+    const asCreator = await getSnapshotsApi(
+      app,
+      apiPrefix,
+      users.tokens[Role.EDITOR],
+      fixture.sessionId,
+    ).expect(200);
+
+    const withoutKey: Partial<typeof snapshot> = { ...snapshot };
+    delete withoutKey.correctIndex;
+    expect(asReviewer.body.snapshots[0].snapshot).toEqual(withoutKey);
+    expect(asCreator.body.snapshots[0].snapshot).toEqual(snapshot);
+  });
+
   it('forbids an EDITOR who is not the creator', async () => {
     const fixture = await seedSession(prisma, {
       marker: `${marker}-other-editor`,
