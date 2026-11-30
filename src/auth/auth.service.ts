@@ -814,6 +814,7 @@ export class AuthService {
       id: string;
       email: string;
       role: Role;
+      tokenVersion: number;
     },
     client: PrismaTransactionClient = this.prisma,
   ): Promise<{
@@ -824,6 +825,7 @@ export class AuthService {
       sub: user.id,
       email: user.email,
       role: user.role,
+      tv: user.tokenVersion,
     };
 
     const refreshPayload = {

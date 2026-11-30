@@ -277,7 +277,7 @@ model User {
   submittedFeedback       ContentFeedback[]
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
-  emailChangeOtps EmailChangeOtp[]
+  emailChangeOtps         EmailChangeOtp[]
 }
 
 model UserProfile {
@@ -916,16 +916,16 @@ model ContentRevision {
 }
 
 model RevisionSession {
-  id          String         @id @default(uuid())
-  contextType ContentType
-  contextId   String
-  status      RevisionStatus @default(DRAFT)
-  createdById String
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
-  submittedAt DateTime?
-  publishedAt DateTime?
-  createdCareer Boolean      @default(false)
+  id            String         @id @default(uuid())
+  contextType   ContentType
+  contextId     String
+  status        RevisionStatus @default(DRAFT)
+  createdById   String
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  submittedAt   DateTime?
+  publishedAt   DateTime?
+  createdCareer Boolean        @default(false)
 
   createdBy User              @relation(fields: [createdById], references: [id])
   revisions ContentRevision[]
