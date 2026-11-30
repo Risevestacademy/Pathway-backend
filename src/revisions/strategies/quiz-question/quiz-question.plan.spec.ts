@@ -134,12 +134,117 @@ describe('buildQuizQuestionPlan', () => {
     ]);
   });
 
-  it('ignores option edits', () => {
-    expect(
-      buildQuizQuestionPlan({
-        live,
-        snapshot: snapshot({ options: [{ text: 'New', order: 0 }] }),
-      }),
-    ).toEqual({ operations: [], blockers: [] });
+  describe('options', () => {
+    const plan = (options: QuizQuestionSnapshot['options']) =>
+      buildQuizQuestionPlan({ live, snapshot: snapshot({ options }) });
+
+    it('emits a create for an option without an id', () => {
+      expect(
+        plan([
+          { id: 'option-1', text: 'A', order: 0 },
+          { id: 'option-2', text: 'B', order: 1 },
+          { text: 'C', order: 2 },
+        ]),
+      ).toEqual({
+        operations: [
+          {
+            kind: 'create',
+            section: 'quizQuestions',
+            parentId: 'question-1',
+            after: { text: 'C', order: 2 },
+          },
+        ],
+        blockers: [],
+      });
+    });
+
+    it('emits a delete for a live option missing from the snapshot', () => {
+      expect(plan([{ id: 'option-1', text: 'A', order: 0 }])).toEqual({
+        operations: [
+          {
+            kind: 'delete',
+            section: 'quizQuestions',
+            entityId: 'option-2',
+            parentId: 'question-1',
+            before: { text: 'B', order: 1 },
+          },
+        ],
+        blockers: [],
+      });
+    });
+
+    it('emits a text update', () => {
+      expect(
+        plan([
+          { id: 'option-1', text: 'A', order: 0 },
+          { id: 'option-2', text: 'Bee', order: 1 },
+        ]).operations,
+      ).toEqual([
+        {
+          kind: 'update',
+          section: 'quizQuestions',
+          entityId: 'option-2',
+          parentId: 'question-1',
+          field: 'text',
+          before: 'B',
+          after: 'Bee',
+        },
+      ]);
+    });
+
+    it('emits an order update for each option in a reorder', () => {
+      expect(
+        plan([
+          { id: 'option-1', text: 'A', order: 1 },
+          { id: 'option-2', text: 'B', order: 0 },
+        ]).operations,
+      ).toEqual([
+        {
+          kind: 'update',
+          section: 'quizQuestions',
+          entityId: 'option-1',
+          parentId: 'question-1',
+          field: 'order',
+          before: 0,
+          after: 1,
+        },
+        {
+          kind: 'update',
+          section: 'quizQuestions',
+          entityId: 'option-2',
+          parentId: 'question-1',
+          field: 'order',
+          before: 1,
+          after: 0,
+        },
+      ]);
+    });
+
+    it('emits nothing for unchanged options in a different list position', () => {
+      expect(
+        plan([
+          { id: 'option-2', text: 'B', order: 1 },
+          { id: 'option-1', text: 'A', order: 0 },
+        ]),
+      ).toEqual({ operations: [], blockers: [] });
+    });
+
+    it('blocks an id that is not an option of this question', () => {
+      const { operations, blockers } = plan([
+        { id: 'option-1', text: 'A', order: 0 },
+        { id: 'option-2', text: 'B', order: 1 },
+        { id: 'option-9', text: 'Z', order: 2 },
+      ]);
+
+      expect(operations).toEqual([]);
+      expect(blockers).toEqual([
+        {
+          code: 'UNKNOWN_QUIZ_OPTION',
+          message: 'Option option-9 is not an option of this question',
+          section: 'quizQuestions',
+          entityId: 'option-9',
+        },
+      ]);
+    });
   });
 });

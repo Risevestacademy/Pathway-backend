@@ -97,6 +97,11 @@ export const makeTxMock = () => ({
     findUnique: jest.fn(),
     update: jest.fn(),
   },
+  quizOption: {
+    create: jest.fn(),
+    update: jest.fn(),
+    delete: jest.fn(),
+  },
   // ────────────────────────────────────────────────────────────────────
   review: { create: jest.fn() },
 });

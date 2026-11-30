@@ -34,9 +34,13 @@ export const QUIZ_QUESTION_FIELD_CONFIG: readonly FieldConfigEntry[] = [
 export const CORRECT_INDEX_FIELD = 'correctIndex';
 export const CORRECT_INDEX_LABEL = 'Answer';
 
+export const OPTION_TEXT_FIELD = 'text';
+export const OPTION_ORDER_FIELD = 'order';
+
 export const QUIZ_QUESTION_STRATEGY_FIELD_LABELS: Readonly<
   Record<string, string>
 > = {
   ...labelsFrom(QUIZ_QUESTION_FIELD_CONFIG),
   [CORRECT_INDEX_FIELD]: CORRECT_INDEX_LABEL,
+  [OPTION_TEXT_FIELD]: 'Option text',
 };
