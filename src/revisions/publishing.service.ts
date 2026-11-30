@@ -15,6 +15,7 @@ import { getStrategy, hasStrategy } from './envelope/registry';
 import { orderFor } from './envelope/publish-order';
 import { currentVersion } from './envelope/versions';
 import { rewriteTempIds } from './envelope/temp-id';
+import { withoutAnswerKeys } from './envelope/snapshot-redaction';
 import type {
   PlanBlocker,
   RevisionPlan,
@@ -1155,9 +1156,11 @@ export class PublishingService {
   /**
    * The raw saved snapshots for a session, one per revision.
    *
-   * Passthrough: returns exactly what is stored on ContentRevision.snapshot.
-   * No strategy calls, no live state, no locks, no plan. This is the
-   * editor's view of "what did I save"; reviewers use buildDiff instead.
+   * Passthrough: returns exactly what is stored on ContentRevision.snapshot,
+   * except that answer keys (`withoutAnswerKeys`) are removed for anyone but
+   * the creator and ADMIN. No strategy calls, no live state, no locks, no
+   * plan. This is the editor's view of "what did I save"; reviewers use
+   * buildDiff instead.
    *
    * Authorization: creator or REVIEWER+ (same as getSession / buildDiff).
    * No status restriction: a CHANGES_REQUESTED or PUBLISHED session's
@@ -1198,15 +1201,23 @@ export class PublishingService {
       'Session snapshots read',
     );
 
+    const canSeeAnswerKeys =
+      session.createdById === actor.id || actor.role === Role.ADMIN;
+
     return {
       sessionId: session.id,
-      snapshots: revisions.map((r) => ({
-        revisionId: r.id,
-        contentType: r.contentType,
-        contentId: r.contentId,
-        snapshot: r.snapshot as Record<string, unknown>,
-        updatedAt: r.updatedAt,
-      })),
+      snapshots: revisions.map((r) => {
+        const snapshot = r.snapshot as Record<string, unknown>;
+        return {
+          revisionId: r.id,
+          contentType: r.contentType,
+          contentId: r.contentId,
+          snapshot: canSeeAnswerKeys
+            ? snapshot
+            : withoutAnswerKeys(r.contentType, snapshot),
+          updatedAt: r.updatedAt,
+        };
+      }),
     };
   }
 
