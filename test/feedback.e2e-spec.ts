@@ -11,6 +11,8 @@ import { EnvironmentVariables } from '../src/config';
 import { PrismaService } from '../src/prisma';
 import {
   CareerStatus,
+  OpportunityType,
+  OpportunityVerification,
   ResourceStatus,
   ResourceType,
 } from '../src/generated/prisma/client';
@@ -30,6 +32,9 @@ describe('Feedback (e2e)', () => {
   let courseId: string;
   let certificationId: string;
   let withdrawnResourceId: string;
+  let opportunityId: string;
+  let closedOpportunityId: string;
+  let draftOpportunityId: string;
 
   const timestamp = Date.now();
   const marker = `e2e-feedback-${timestamp}`;
@@ -70,6 +75,27 @@ describe('Feedback (e2e)', () => {
         curationRationale: 'r',
         lastCheckedDate: new Date(),
         status,
+      },
+    });
+
+  const createOpportunity = (
+    label: string,
+    verification: OpportunityVerification,
+    deadline: Date,
+  ) =>
+    prisma.opportunity.create({
+      data: {
+        title: `${marker} ${label}`,
+        type: OpportunityType.INTERNSHIP,
+        organisation: 'Example',
+        location: 'Remote',
+        description: `${marker} ${label} description`,
+        responsibilities: [],
+        audience: [],
+        applyUrl: `https://example.com/${marker}/${label}`,
+        verification,
+        deadline,
+        deadlineUnknown: false,
       },
     });
 
@@ -150,6 +176,30 @@ describe('Feedback (e2e)', () => {
         ResourceStatus.WITHDRAWN,
       )
     ).id;
+
+    const now = Date.now();
+    const DAY = 24 * 60 * 60 * 1000;
+    opportunityId = (
+      await createOpportunity(
+        'opportunity',
+        OpportunityVerification.VERIFIED,
+        new Date(now + 30 * DAY),
+      )
+    ).id;
+    closedOpportunityId = (
+      await createOpportunity(
+        'closed-opportunity',
+        OpportunityVerification.VERIFIED,
+        new Date(now - DAY),
+      )
+    ).id;
+    draftOpportunityId = (
+      await createOpportunity(
+        'draft-opportunity',
+        OpportunityVerification.DRAFT,
+        new Date(now + 30 * DAY),
+      )
+    ).id;
   });
 
   afterAll(async () => {
@@ -157,6 +207,9 @@ describe('Feedback (e2e)', () => {
       where: { description: { startsWith: marker } },
     });
     await prisma.resource.deleteMany({
+      where: { title: { startsWith: marker } },
+    });
+    await prisma.opportunity.deleteMany({
       where: { title: { startsWith: marker } },
     });
     await prisma.career.deleteMany({
@@ -392,6 +445,7 @@ describe('Feedback (e2e)', () => {
       ['PATHWAY_STEP', 'step', () => stepId],
       ['RESOURCE', 'resource', () => courseId],
       ['CERTIFICATION', 'certification', () => certificationId],
+      ['OPPORTUNITY', 'opportunity', () => opportunityId],
     ];
 
     it.each(targets)(
@@ -412,6 +466,26 @@ describe('Feedback (e2e)', () => {
         expect(saved).toMatchObject({ targetType, targetId: id() });
       },
     );
+
+    it('stores a report against a closed listing', async () => {
+      const description = `${marker} target closed opportunity`;
+
+      await post({
+        category: 'INCORRECT_CONTENT',
+        description,
+        targetType: 'OPPORTUNITY',
+        targetId: closedOpportunityId,
+      }).expect(201);
+
+      const saved = await prisma.contentFeedback.findFirstOrThrow({
+        where: { description },
+      });
+      expect(saved).toMatchObject({
+        section: 'GENERAL',
+        targetType: 'OPPORTUNITY',
+        targetId: closedOpportunityId,
+      });
+    });
 
     it('accepts a non-GENERAL section with a target and no careerId', async () => {
       await post({
@@ -488,6 +562,8 @@ describe('Feedback (e2e)', () => {
         () => courseId,
       ],
       ['an unknown certification', 'CERTIFICATION', () => UNKNOWN_ID],
+      ['an unknown opportunity', 'OPPORTUNITY', () => UNKNOWN_ID],
+      ['a draft opportunity', 'OPPORTUNITY', () => draftOpportunityId],
     ])(
       'returns 404 and stores nothing for %s',
       async (label, targetType, id) => {

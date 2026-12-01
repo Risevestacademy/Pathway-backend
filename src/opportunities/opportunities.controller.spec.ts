@@ -18,7 +18,7 @@ describe('OpportunitiesController', () => {
         (query: GetOpportunitiesQueryDto) => Promise<OpportunityListItemDto[]>
       >(),
     getOpportunityById:
-      jest.fn<(id: string) => Promise<OpportunityDetailDto>>(),
+      jest.fn<(id: string, userId?: string) => Promise<OpportunityDetailDto>>(),
     saveOpportunity:
       jest.fn<
         (
@@ -100,16 +100,29 @@ describe('OpportunitiesController', () => {
   });
 
   describe('getOpportunityById', () => {
-    it('should delegate the id to opportunitiesService.getOpportunityById', async () => {
+    it('passes the signed-in caller id to the service', async () => {
       const detail = { id: 'opp-1', status: 'CLOSED' } as OpportunityDetailDto;
       mockOpportunitiesService.getOpportunityById.mockResolvedValue(detail);
 
-      const result = await controller.getOpportunityById('opp-1');
+      const result = await controller.getOpportunityById(user, 'opp-1');
 
       expect(mockOpportunitiesService.getOpportunityById).toHaveBeenCalledWith(
         'opp-1',
+        'user-1',
       );
       expect(result).toBe(detail);
+    });
+
+    it('passes an undefined caller id for an anonymous request', async () => {
+      const detail = { id: 'opp-1', status: 'CLOSED' } as OpportunityDetailDto;
+      mockOpportunitiesService.getOpportunityById.mockResolvedValue(detail);
+
+      await controller.getOpportunityById(undefined, 'opp-1');
+
+      expect(mockOpportunitiesService.getOpportunityById).toHaveBeenCalledWith(
+        'opp-1',
+        undefined,
+      );
     });
   });
 
