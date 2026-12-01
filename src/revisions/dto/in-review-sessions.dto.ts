@@ -19,8 +19,11 @@ export class InReviewSessionSummaryDto {
   submittedAt!: Date;
 
   @ApiProperty({
-    description: 'Display name of the editor who submitted, or null if unknown',
+    type: String,
     nullable: true,
+    description:
+      'Display name of the session creator (who submitted it in the current ' +
+      'model), or null if the profile has no name.',
   })
   submittedBy!: string | null;
 
@@ -65,10 +68,11 @@ export class InReviewSessionsResponseDto {
   sessions!: InReviewSessionSummaryDto[];
 
   @ApiProperty({
+    type: String,
+    nullable: true,
     description:
       'Cursor to pass as `?cursor=` for the next page, or null if this is ' +
       'the last page.',
-    nullable: true,
   })
   nextCursor!: string | null;
 }
