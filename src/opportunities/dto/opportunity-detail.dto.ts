@@ -77,4 +77,11 @@ export class OpportunityDetailDto {
 
   @ApiProperty({ type: [OpportunitySkillDto] })
   skills: OpportunitySkillDto[];
+
+  @ApiProperty({
+    required: false,
+    description:
+      'Whether the signed-in caller has saved this listing. Absent for anonymous callers.',
+  })
+  isSaved?: boolean;
 }

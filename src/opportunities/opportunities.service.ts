@@ -11,9 +11,11 @@ import { OpportunityDetailDto } from './dto/opportunity-detail.dto';
 import { SaveOpportunityResponseDto } from './dto/save-opportunity-response.dto';
 import { isVisible } from './opportunities.rules';
 import {
+  buildOpportunityDetailSelect,
   buildOpportunityDetailWhere,
-  OPPORTUNITY_DETAIL_SELECT,
+  type OpportunityDetailWithSavesRow,
   toOpportunityDetail,
+  toOpportunityDetailWithSave,
 } from './opportunity-detail';
 import {
   buildOpportunityListSelect,
@@ -88,17 +90,24 @@ export class OpportunitiesService {
       : rows.map((row) => toOpportunityListItem(row, now));
   }
 
-  async getOpportunityById(id: string): Promise<OpportunityDetailDto> {
+  async getOpportunityById(
+    id: string,
+    userId?: string,
+  ): Promise<OpportunityDetailDto> {
     const row = await this.prisma.opportunity.findFirst({
       where: buildOpportunityDetailWhere(id),
-      select: OPPORTUNITY_DETAIL_SELECT,
+      select: buildOpportunityDetailSelect(userId),
     });
 
     if (!row) {
       throw new NotFoundException('Opportunity not found');
     }
 
-    return toOpportunityDetail(row, new Date());
+    const now = new Date();
+
+    return userId
+      ? toOpportunityDetailWithSave(row as OpportunityDetailWithSavesRow, now)
+      : toOpportunityDetail(row, now);
   }
 
   async saveOpportunity(

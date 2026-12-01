@@ -3028,6 +3028,7 @@
                 "TASK",
                 "OUTLOOK",
                 "CERTIFICATION",
+                "OPPORTUNITY",
                 "OTHER"
               ]
             }
@@ -3910,7 +3911,7 @@
     },
     "/opportunities/{id}": {
       "get": {
-        "description": "Public. Returns a VERIFIED listing with its careers and skills. A listing past its deadline is still returned, with status CLOSED, so the client can show its closed banner. Draft and withdrawn listings return 404, the same as an unknown id.",
+        "description": "Public. Returns a VERIFIED listing with its careers and skills. A listing past its deadline is still returned, with status CLOSED, so the client can show its closed banner. Draft and withdrawn listings return 404, the same as an unknown id. A valid access token adds isSaved; an invalid or expired token is treated as anonymous and sets the X-Auth-Status response header.",
         "operationId": "OpportunitiesController_getOpportunityById",
         "parameters": [
           {
@@ -3920,6 +3921,19 @@
             "description": "Opportunity UUID",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "X-Auth-Status",
+            "in": "header",
+            "description": "Present only when an Authorization header was sent but rejected. The request is served as anonymous.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "expired",
+                "invalid"
+              ]
             }
           }
         ],
@@ -10010,6 +10024,7 @@
               "TASK",
               "OUTLOOK",
               "CERTIFICATION",
+              "OPPORTUNITY",
               "OTHER"
             ],
             "example": "PATHWAY_STEP",
@@ -10072,6 +10087,7 @@
               "TASK",
               "OUTLOOK",
               "CERTIFICATION",
+              "OPPORTUNITY",
               "OTHER"
             ],
             "example": "PATHWAY_STEP"
@@ -11712,6 +11728,10 @@
             "items": {
               "$ref": "#/components/schemas/OpportunitySkillDto"
             }
+          },
+          "isSaved": {
+            "type": "boolean",
+            "description": "Whether the signed-in caller has saved this listing. Absent for anonymous callers."
           }
         },
         "required": [

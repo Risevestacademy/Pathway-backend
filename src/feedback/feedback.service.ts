@@ -10,6 +10,7 @@ import {
   FeedbackStatus,
   FeedbackTargetType,
   NotificationType,
+  OpportunityVerification,
   Prisma,
   ResourceStatus,
   ResourceType,
@@ -124,7 +125,7 @@ export class FeedbackService {
     }
 
     this.logger.log(
-      { feedbackId: created.id, targetType },
+      { feedbackId: created.id, targetType, targetId },
       'Feedback submitted',
     );
 
@@ -512,6 +513,10 @@ export class FeedbackService {
           label: `${geography} (${period})`,
         }));
       }
+      case FeedbackTargetType.OPPORTUNITY:
+        return byTitle(
+          await this.prisma.opportunity.findMany({ where, select: title }),
+        );
     }
   }
 
@@ -579,6 +584,13 @@ export class FeedbackService {
         return (
           (await this.prisma.outlookData.findFirst({
             where: { id, career: PUBLISHED_CAREER },
+            select,
+          })) !== null
+        );
+      case FeedbackTargetType.OPPORTUNITY:
+        return (
+          (await this.prisma.opportunity.findFirst({
+            where: { id, verification: OpportunityVerification.VERIFIED },
             select,
           })) !== null
         );
