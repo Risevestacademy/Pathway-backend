@@ -1222,6 +1222,114 @@ export class PublishingService {
   }
 
   // ───────────────────────────────────────────────────────────────────
+  // get in-review sessions
+  // ───────────────────────────────────────────────────────────────────
+
+  async listInReviewSessions(
+    query: InReviewSessionsQueryDto,
+  ): Promise<InReviewSessionsResponseDto> {
+    const limit = query.limit ?? 20;
+    const cursor = query.cursor ? decodeCursor(query.cursor) : null;
+
+    return this.prisma.$transaction(async (tx) => {
+      const rows = await tx.revisionSession.findMany({
+        where: {
+          status: 'IN_REVIEW',
+          ...(cursor
+            ? {
+                OR: [
+                  { submittedAt: { gt: cursor.submittedAt } },
+                  { submittedAt: cursor.submittedAt, id: { gt: cursor.id } },
+                ],
+              }
+            : {}),
+        },
+        select: {
+          id: true,
+          contextType: true,
+          contextId: true,
+          submittedAt: true,
+          revisions: {
+            select: {
+              id: true,
+              contentType: true,
+              contentId: true,
+              baseVersion: true,
+              snapshot: true,
+              createdBy: {
+                select: {
+                  profile: { select: { firstName: true, lastName: true } },
+                },
+              },
+            },
+          },
+        },
+        orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }],
+        take: limit + 1,
+      });
+
+      const hasNext = rows.length > limit;
+      const page = hasNext ? rows.slice(0, limit) : rows;
+
+      const out: InReviewSessionSummaryDto[] = [];
+      for (const s of page) {
+        // Resolve context title: same helper buildDiff uses.
+        // `s.revisions` carries `snapshot` so `titleFor` can use the fast path.
+        const contextTitle = await this.resolveContextTitle(
+          tx,
+          s.contextType,
+          s.contextId,
+          s.revisions,
+        );
+
+        // Stale: any revision behind its root.
+        // One `currentVersion` query per revision — acceptable for a page of
+        // ~20. Batch into a single groupBy over ContentRevisionPublishEvent if
+        // the page size grows past ~50.
+        let stale = false;
+        for (const rev of s.revisions) {
+          const current = await currentVersion(
+            tx,
+            rev.contentType,
+            rev.contentId,
+          );
+          if (rev.baseVersion < current) {
+            stale = true;
+            break;
+          }
+        }
+
+        const first = s.revisions[0]?.createdBy.profile;
+        const submittedBy = first
+          ? [first.firstName, first.lastName].filter(Boolean).join(' ') || null
+          : null;
+
+        out.push({
+          id: s.id,
+          contextType: s.contextType,
+          contextId: s.contextId,
+          contextTitle,
+          // An IN_REVIEW session always has submittedAt set (submit() writes
+          // it). The non-null assertion is safe; the schema's nullability is
+          // for DRAFT sessions.
+          submittedAt: s.submittedAt!,
+          submittedBy,
+          revisionCount: s.revisions.length,
+          stale,
+        });
+      }
+
+      const last = page[page.length - 1];
+      const nextCursor =
+        hasNext && last
+          ? encodeCursor({ submittedAt: last.submittedAt!, id: last.id })
+          : null;
+
+      return { sessions: out, nextCursor };
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────
   // Helpers
   // ───────────────────────────────────────────────────────────────────
 
@@ -1543,11 +1651,44 @@ export class PublishingService {
   }
 }
 
+export const encodeCursor = (c: { submittedAt: Date; id: string }): string =>
+  Buffer.from(
+    JSON.stringify({ s: c.submittedAt.toISOString(), i: c.id }),
+  ).toString('base64url');
+
+export const decodeCursor = (s: string): { submittedAt: Date; id: string } => {
+  try {
+    const parsed = JSON.parse(Buffer.from(s, 'base64url').toString('utf8')) as {
+      s?: unknown;
+      i?: unknown;
+    };
+    if (typeof parsed.s !== 'string' || typeof parsed.i !== 'string') {
+      throw new Error('cursor shape');
+    }
+    const submittedAt = new Date(parsed.s);
+    if (Number.isNaN(submittedAt.getTime())) {
+      throw new Error('cursor date');
+    }
+    return { submittedAt, id: parsed.i };
+  } catch {
+    throw new DomainException(
+      HttpStatus.BAD_REQUEST,
+      'INVALID_CURSOR',
+      'Cursor is malformed. Omit it to start from the first page.',
+    );
+  }
+};
+
 // ─────────────────────────────────────────────────────────────────────
 // Small helpers
 // ─────────────────────────────────────────────────────────────────────
 
 import { randomUUID } from 'node:crypto';
+import {
+  InReviewSessionsQueryDto,
+  InReviewSessionsResponseDto,
+  InReviewSessionSummaryDto,
+} from './dto/in-review-sessions.dto';
 
 function dedupeByCodeAndEntityId<T extends { code: string; entityId?: string }>(
   items: T[],
