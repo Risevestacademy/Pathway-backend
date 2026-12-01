@@ -11,7 +11,8 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
-import { createHash, randomBytes, randomInt, randomUUID } from 'crypto';
+import { randomBytes, randomInt, randomUUID } from 'crypto';
+import { hashToken } from './utils/hashToken';
 import { StringValue } from 'ms';
 import ms from 'ms';
 import { UsersService, type UserResponse } from '../users';
@@ -67,9 +68,6 @@ const OTP_MAX_ATTEMPTS = 5;
 
 type PasswordResetFailure =
   'UNKNOWN_EMAIL' | 'OTP_EXPIRED_OR_LOCKED' | 'INVALID_OTP';
-
-const hashToken = (token: string) =>
-  createHash('sha256').update(token).digest('hex');
 
 // Provider errors can carry the recipient and the rendered email
 const describeSendError = (error: unknown) => {

@@ -41,4 +41,36 @@ export class MeController {
   ): Promise<void> {
     await this.settings.changePassword(user.id, dto);
   }
+
+  @ApiOperation({ summary: 'Request an email address change' })
+  @ApiNoContentResponse({
+    description:
+      'If the address can be used, a verification code has been sent.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Missing/invalid token or wrong current password',
+  })
+  @Post('email/change')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @AuthThrottle()
+  async requestEmailChange(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: RequestEmailChangeDto,
+  ): Promise<void> {
+    await this.settings.requestEmailChange(user.id, dto);
+  }
+
+  @ApiOperation({ summary: 'Verify an email address change' })
+  @ApiOkResponse({ type: UserResponseDto })
+  @ApiResponse({ status: 400, description: 'Invalid or expired code' })
+  @Post('email/change/verify')
+  @HttpCode(HttpStatus.OK)
+  @AuthThrottle()
+  async verifyEmailChange(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: VerifyEmailChangeDto,
+  ): Promise<UserResponse> {
+    return this.settings.verifyEmailChange(user.id, dto);
+  }
 }
