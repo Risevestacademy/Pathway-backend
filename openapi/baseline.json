@@ -9839,6 +9839,13 @@
           },
           "stepOrder": {
             "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DONT_HAVE",
+              "NOT_SURE"
+            ]
           }
         },
         "required": [
@@ -9846,7 +9853,8 @@
           "skillName",
           "stepId",
           "stepTitle",
-          "stepOrder"
+          "stepOrder",
+          "status"
         ]
       },
       "SaveAssessmentResponseDto": {

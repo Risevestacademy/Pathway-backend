@@ -350,7 +350,21 @@ export class SkillsAssessmentService {
         if (state.status === UserSkillStatus.HAVE) {
           have++;
         } else if (state.status === UserSkillStatus.NOT_SURE) {
-          if (state.assessedAt) notSure++;
+          if (state.assessedAt) {
+            notSure++;
+            const step = stepBySkillId.get(state.skillId);
+            const skillName = skillNameBySkillId.get(state.skillId);
+            if (step && skillName) {
+              gaps.push({
+                skillId: state.skillId,
+                skillName,
+                stepId: step.id,
+                stepTitle: step.title,
+                stepOrder: step.order,
+                status: UserSkillStatus.NOT_SURE,
+              });
+            }
+          }
         } else if (state.status === UserSkillStatus.DONT_HAVE) {
           dontHave++;
           const step = stepBySkillId.get(state.skillId);
@@ -362,6 +376,7 @@ export class SkillsAssessmentService {
               stepId: step.id,
               stepTitle: step.title,
               stepOrder: step.order,
+              status: UserSkillStatus.DONT_HAVE,
             });
           }
         }
