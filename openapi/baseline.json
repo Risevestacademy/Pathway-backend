@@ -4256,6 +4256,62 @@
         ]
       }
     },
+    "/admin/sessions/in-review": {
+      "get": {
+        "description": "Minimum role: REVIEWER.\n\nReturns every session currently in IN_REVIEW, oldest submission first (a review queue is FIFO). Each row is a summary: enough to render a queue item, not enough to review. Call GET /admin/sessions/:id/diff for the actual changes.\n\n`stale` is true if any revision in the session is behind its content root. A stale session cannot be approved; see POST /review.",
+        "operationId": "PublishingController_listInReview",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Max sessions to return. Default 20, max 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from a previous response's `nextCursor`. Omit for the first page.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InReviewSessionsResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token missing or invalid"
+          },
+          "403": {
+            "description": "The user is below REVIEWER"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List sessions awaiting review",
+        "tags": [
+          "Admin - Sessions"
+        ]
+      }
+    },
     "/admin/sessions/{sessionId}": {
       "get": {
         "description": "Creator or REVIEWER+. Returns the session with its revisions (summaries only — no snapshots). Use `GET .../diff` to see the actual changes.",
@@ -4679,7 +4735,7 @@
     },
     "/admin/sessions/{sessionId}/snapshots": {
       "get": {
-        "description": "Creator or REVIEWER+. Returns the exact snapshots the editor saved via saveDraft, one per revision, ordered by contentType then contentId.\n\n**Use this to populate edit forms when resuming a draft** — for example, after closing the tab, or when seeding a new session from a CHANGES_REQUESTED session. Also useful for inspecting a historical session.\n\n**Not for reviewer display** — use GET .../diff for the derived change report. The snapshot is the raw editor state, not a diff.\n\n**Temp IDs.** A model created in this session has `contentId: \"new-<n>\"`. The frontend reconciles against the publish response's `idMap`.\n\n**No status restriction.** Reads a session in any state, including PUBLISHED and CHANGES_REQUESTED.",
+        "description": "Creator or REVIEWER+. Returns the exact snapshots the editor saved via saveDraft, one per revision, ordered by contentType then contentId.\n\n**Use this to populate edit forms when resuming a draft** — for example, after closing the tab, or when seeding a new session from a CHANGES_REQUESTED session. Also useful for inspecting a historical session.\n\n**Not for reviewer display** — use GET .../diff for the derived change report. The snapshot is the raw editor state, not a diff.\n\n**Temp IDs.** A model created in this session has `contentId: \"new-<n>\"`. The frontend reconciles against the publish response's `idMap`.\n\n**No status restriction.** Reads a session in any state, including PUBLISHED and CHANGES_REQUESTED.\n\n**Answer keys.** A QUIZ_QUESTION snapshot omits `correctIndex` unless the caller is the session creator or ADMIN.",
         "operationId": "PublishingController_getSnapshots",
         "parameters": [
           {
@@ -12371,6 +12427,77 @@
           "submittedAt",
           "publishedAt",
           "revisions"
+        ]
+      },
+      "InReviewSessionSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contextType": {
+            "type": "string",
+            "enum": [
+              "CAREER",
+              "PATHWAY"
+            ]
+          },
+          "contextId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contextTitle": {
+            "type": "string",
+            "description": "Resolved display title of the context root"
+          },
+          "submittedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "submittedBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the session creator (who submitted it in the current model), or null if the profile has no name."
+          },
+          "revisionCount": {
+            "type": "number",
+            "description": "Number of content revisions in the session"
+          },
+          "stale": {
+            "type": "boolean",
+            "description": "True if any revision is behind its content root. A stale session cannot be approved; the reviewer must request changes or wait for the editor to rebase."
+          }
+        },
+        "required": [
+          "id",
+          "contextType",
+          "contextId",
+          "contextTitle",
+          "submittedAt",
+          "submittedBy",
+          "revisionCount",
+          "stale"
+        ]
+      },
+      "InReviewSessionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InReviewSessionSummaryDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor to pass as `?cursor=` for the next page, or null if this is the last page."
+          }
+        },
+        "required": [
+          "sessions",
+          "nextCursor"
         ]
       },
       "RevisionChangeInputDto": {

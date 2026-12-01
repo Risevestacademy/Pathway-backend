@@ -42,6 +42,10 @@ import {
   SnapshotResponseDto,
   SubmitResponseDto,
 } from './dto';
+import {
+  InReviewSessionsQueryDto,
+  InReviewSessionsResponseDto,
+} from './dto/in-review-sessions.dto';
 
 @ApiTags('Admin - Sessions')
 @ApiBearerAuth()
@@ -132,6 +136,35 @@ export class PublishingController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<RevisionSessionResponseDto | null> {
     return this.publishing.findOpenSession(query, user.id);
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // GET /admin/sessions/in-review
+  // ───────────────────────────────────────────────────────────────────
+
+  @ApiOperation({
+    summary: 'List sessions awaiting review',
+    description: [
+      'Minimum role: REVIEWER.',
+      '',
+      'Returns every session currently in IN_REVIEW, oldest submission first ' +
+        '(a review queue is FIFO). Each row is a summary: enough to render a ' +
+        'queue item, not enough to review. Call GET /admin/sessions/:id/diff ' +
+        'for the actual changes.',
+      '',
+      '`stale` is true if any revision in the session is behind its content ' +
+        'root. A stale session cannot be approved; see POST /review.',
+    ].join('\n'),
+  })
+  @ApiResponse({ status: 200, type: InReviewSessionsResponseDto })
+  @ApiResponse({ status: 401, description: 'Access token missing or invalid' })
+  @ApiResponse({ status: 403, description: 'The user is below REVIEWER' })
+  @Get('in-review')
+  @MinRole(Role.REVIEWER)
+  listInReview(
+    @Query() query: InReviewSessionsQueryDto,
+  ): Promise<InReviewSessionsResponseDto> {
+    return this.publishing.listInReviewSessions(query);
   }
 
   // ───────────────────────────────────────────────────────────────────
