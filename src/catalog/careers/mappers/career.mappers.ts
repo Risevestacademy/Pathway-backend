@@ -5,7 +5,7 @@ import {
 } from '../../../generated/prisma/client';
 import { CareerCardDto } from '../dto/career-card.dto';
 import { CareerOverviewDto } from '../dto/career-overview.dto';
-import { OutlookItemDto } from '../dto/career-projection.dto';
+import { OutlookItemDto, OutlookSourceDto } from '../dto/career-projection.dto';
 import { CareerDetailResponseDto } from '../dto/career-detail-response.dto';
 import {
   CareerRequirementsDto,
@@ -58,6 +58,8 @@ export const careerOverviewSelect = {
   roleSummary: true,
   exampleActivities: true,
   imageUrl: true, // Detail page banner
+  typicalEducationNote: true,
+  certificationsNote: true,
   _count: {
     select: {
       resources: true,
@@ -97,6 +99,8 @@ export const toCareerOverview = (
   roleSummary: career.roleSummary,
   exampleActivities: career.exampleActivities,
   imageUrl: career.imageUrl,
+  typicalEducationNote: career.typicalEducationNote,
+  certificationsNote: career.certificationsNote,
   skills: career.skills.map((cs) => ({
     id: cs.skill.id,
     name: cs.skill.name,
@@ -107,15 +111,30 @@ export const toCareerOverview = (
 });
 
 // ─── 3. PROJECTION MAPPER ────────────────────────────────────────────
+const outlookSourceSelect = {
+  select: { id: true, name: true, url: true, lastCheckedAt: true },
+} as const;
+
 export const careerProjectionSelect = {
   outlook: {
     orderBy: { createdAt: 'asc' as const },
+    include: { source: outlookSourceSelect },
   },
 } satisfies Prisma.CareerSelect;
 
 export type CareerProjectionRow = Prisma.CareerGetPayload<{
   select: typeof careerProjectionSelect;
 }>;
+
+const toOutlookSource = (
+  source: CareerProjectionRow['outlook'][number]['source'],
+): OutlookSourceDto | null =>
+  source && {
+    id: source.id,
+    name: source.name,
+    url: source.url,
+    lastCheckedAt: source.lastCheckedAt,
+  };
 
 export const toCareerProjection = (
   career: CareerProjectionRow,
@@ -125,6 +144,7 @@ export const toCareerProjection = (
     type: o.type,
     geography: o.geography,
     sourceId: o.sourceId,
+    source: toOutlookSource(o.source),
     period: o.period,
     median: decimalToString(o.median),
     percentile25: decimalToString(o.percentile25),

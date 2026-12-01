@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Demand, TargetLevel } from '../../../../generated/prisma/client';
 import { CareerOverviewSkillDto } from '../../dto/career-overview.dto';
+import { OutlookSourceDto } from '../../dto/career-projection.dto';
 
 export const OUTLOOK_MISMATCH_REASONS = [
   'MISSING_VALUE',
@@ -21,14 +22,6 @@ export class ComparisonFieldDto {
 
   @ApiProperty({ example: 'software-engineering' })
   slug: string;
-}
-
-export class ComparisonSourceDto {
-  @ApiProperty({ example: 'U.S. Bureau of Labor Statistics' })
-  name: string;
-
-  @ApiProperty({ type: String, nullable: true })
-  url: string | null;
 }
 
 export class ComparisonSalaryDto {
@@ -59,8 +52,8 @@ export class ComparisonSalaryDto {
   @ApiProperty({ type: String, nullable: true, example: 'gross' })
   grossOrNet: string | null;
 
-  @ApiProperty({ type: ComparisonSourceDto, nullable: true })
-  source: ComparisonSourceDto | null;
+  @ApiProperty({ type: OutlookSourceDto, nullable: true })
+  source: OutlookSourceDto | null;
 }
 
 export class ComparisonDemandDto {
@@ -73,8 +66,8 @@ export class ComparisonDemandDto {
   @ApiProperty({ enum: Demand, nullable: true, example: Demand.HIGH })
   demandLevel: Demand | null;
 
-  @ApiProperty({ type: ComparisonSourceDto, nullable: true })
-  source: ComparisonSourceDto | null;
+  @ApiProperty({ type: OutlookSourceDto, nullable: true })
+  source: OutlookSourceDto | null;
 }
 
 export class ComparisonFirstStepDto {

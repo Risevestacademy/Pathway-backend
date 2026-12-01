@@ -32,6 +32,12 @@ export class CareerOverviewDto {
   })
   imageUrl: string | null;
 
+  @ApiProperty({ type: String, nullable: true })
+  typicalEducationNote: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  certificationsNote: string | null;
+
   @ApiProperty({ type: [CareerOverviewSkillDto] })
   skills: CareerOverviewSkillDto[];
 

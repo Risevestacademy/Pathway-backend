@@ -19,7 +19,6 @@ import {
   ComparedCareerDto,
   ComparisonDemandDto,
   ComparisonSalaryDto,
-  ComparisonSourceDto,
   CompareCareersResponseDto,
   OutlookComparabilityDto,
   OutlookMismatchReason,
@@ -34,7 +33,6 @@ export const careerComparisonSelect = {
   slug: true,
   iconKey: true,
   targetLevels: true,
-  typicalEducationNote: true,
   field: { select: { id: true, name: true, slug: true } },
   pathway: {
     select: {
@@ -45,10 +43,7 @@ export const careerComparisonSelect = {
       _count: { select: { stages: true } },
     },
   },
-  outlook: {
-    ...careerProjectionSelect.outlook,
-    include: { source: { select: { name: true, url: true } } },
-  },
+  outlook: careerProjectionSelect.outlook,
 } satisfies Prisma.CareerSelect;
 
 export type CareerComparisonRow = Prisma.CareerGetPayload<{
@@ -179,9 +174,6 @@ export class CareerComparisonService {
   private toComparedCareer(row: CareerComparisonRow): ComparedCareerDto {
     const overview = toCareerOverview(row);
     const outlook = toCareerProjection(row);
-    const sources = new Map(row.outlook.map(({ id, source }) => [id, source]));
-    const sourceOf = (id: string): ComparisonSourceDto | null =>
-      sources.get(id) ?? null;
 
     const salary = pickSalary(outlook);
     const demand = pickDemand(outlook);
@@ -209,13 +201,13 @@ export class CareerComparisonService {
         currency: salary.currency,
         payPeriod: salary.payPeriod,
         grossOrNet: salary.grossOrNet,
-        source: sourceOf(salary.id),
+        source: salary.source,
       },
       demand: demand && {
         geography: demand.geography,
         period: demand.period,
         demandLevel: demand.demandLevel,
-        source: sourceOf(demand.id),
+        source: demand.source,
       },
       pathway: row.pathway && {
         stepCount: overview.topicCount,

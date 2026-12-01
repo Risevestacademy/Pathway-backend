@@ -6,6 +6,7 @@ import request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { apiPrefix as resolveApiPrefix, configureApp } from '../../src/common';
 import { EnvironmentVariables } from '../../src/config';
+import { OutlookType } from '../../src/generated/prisma/client';
 import { NotificationService } from '../../src/notifications';
 import { PrismaService } from '../../src/prisma';
 import {
@@ -23,8 +24,10 @@ describe('Career detail (e2e)', () => {
   let apiPrefix: string;
   let catalog: CatalogFixture;
   let user: RegisteredUser;
+  let sourceId: string;
 
   const marker = `e2e-career-detail-${Date.now()}`;
+  const sourceCheckedAt = new Date('2026-05-01T00:00:00.000Z');
 
   const detail = (id: string) =>
     request(app.getHttpServer()).get(`${apiPrefix}/careers/${id}`);
@@ -51,11 +54,48 @@ describe('Career detail (e2e)', () => {
     user = await registerAndVerify(app, apiPrefix, {
       email: `${marker}@test.com`,
     });
+
+    const source = await prisma.source.create({
+      data: {
+        name: 'U.S. Bureau of Labor Statistics',
+        url: 'https://www.bls.gov',
+        lastCheckedAt: sourceCheckedAt,
+      },
+    });
+    sourceId = source.id;
+
+    await prisma.career.update({
+      where: { id: catalog.publishedCareerId },
+      data: {
+        typicalEducationNote: 'Degree in computing, or bootcamps/self-study.',
+        certificationsNote: 'Rarely required. Portfolio matters more.',
+      },
+    });
+
+    await prisma.outlookData.createMany({
+      data: [
+        {
+          careerId: catalog.publishedCareerId,
+          type: OutlookType.SALARY,
+          geography: 'United States',
+          period: 'May 2024',
+          sourceId,
+        },
+        {
+          careerId: catalog.publishedCareerId,
+          type: OutlookType.EMPLOYMENT_GROWTH,
+          geography: 'United States',
+          period: '2023–2033',
+        },
+      ],
+    });
   });
 
   afterAll(async () => {
     if (prisma) {
       if (catalog) await cleanupCatalog(prisma, catalog);
+      if (sourceId)
+        await prisma.source.delete({ where: { id: sourceId } }).catch(() => {});
       if (user) await cleanupUsers(prisma, [user.id]);
     }
     if (app) await app.close();
@@ -93,6 +133,47 @@ describe('Career detail (e2e)', () => {
     expect(json).not.toMatch(/"fieldId"/);
     expect(res.body).not.toHaveProperty('field');
     expect(res.body.overview).not.toHaveProperty('field');
+  });
+
+  it('returns education and certification notes when the career has them', async () => {
+    const res = await detail(catalog.publishedCareerId).expect(200);
+
+    expect(res.body.overview.typicalEducationNote).toBe(
+      'Degree in computing, or bootcamps/self-study.',
+    );
+    expect(res.body.overview.certificationsNote).toBe(
+      'Rarely required. Portfolio matters more.',
+    );
+  });
+
+  it('returns null notes for a career without them', async () => {
+    const res = await detail(catalog.secondPublishedCareerId).expect(200);
+
+    expect(res.body.overview.typicalEducationNote).toBeNull();
+    expect(res.body.overview.certificationsNote).toBeNull();
+  });
+
+  it('returns the source object for an outlook figure that has one', async () => {
+    const res = await detail(catalog.publishedCareerId).expect(200);
+
+    const sourced = res.body.projection.find(
+      (o: { sourceId: string | null }) => o.sourceId !== null,
+    );
+    expect(sourced.source).toEqual({
+      id: sourceId,
+      name: 'U.S. Bureau of Labor Statistics',
+      url: 'https://www.bls.gov',
+      lastCheckedAt: sourceCheckedAt.toISOString(),
+    });
+  });
+
+  it('returns a null source for an outlook figure without one', async () => {
+    const res = await detail(catalog.publishedCareerId).expect(200);
+
+    const unsourced = res.body.projection.find(
+      (o: { sourceId: string | null }) => o.sourceId === null,
+    );
+    expect(unsourced.source).toBeNull();
   });
 
   it('returns 404 for a draft career', async () => {

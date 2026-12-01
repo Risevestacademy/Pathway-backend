@@ -4679,7 +4679,7 @@
     },
     "/admin/sessions/{sessionId}/snapshots": {
       "get": {
-        "description": "Creator or REVIEWER+. Returns the exact snapshots the editor saved via saveDraft, one per revision, ordered by contentType then contentId.\n\n**Use this to populate edit forms when resuming a draft** — for example, after closing the tab, or when seeding a new session from a CHANGES_REQUESTED session. Also useful for inspecting a historical session.\n\n**Not for reviewer display** — use GET .../diff for the derived change report. The snapshot is the raw editor state, not a diff.\n\n**Temp IDs.** A model created in this session has `contentId: \"new-<n>\"`. The frontend reconciles against the publish response's `idMap`.\n\n**No status restriction.** Reads a session in any state, including PUBLISHED and CHANGES_REQUESTED.",
+        "description": "Creator or REVIEWER+. Returns the exact snapshots the editor saved via saveDraft, one per revision, ordered by contentType then contentId.\n\n**Use this to populate edit forms when resuming a draft** — for example, after closing the tab, or when seeding a new session from a CHANGES_REQUESTED session. Also useful for inspecting a historical session.\n\n**Not for reviewer display** — use GET .../diff for the derived change report. The snapshot is the raw editor state, not a diff.\n\n**Temp IDs.** A model created in this session has `contentId: \"new-<n>\"`. The frontend reconciles against the publish response's `idMap`.\n\n**No status restriction.** Reads a session in any state, including PUBLISHED and CHANGES_REQUESTED.\n\n**Answer keys.** A QUIZ_QUESTION snapshot omits `correctIndex` unless the caller is the session creator or ADMIN.",
         "operationId": "PublishingController_getSnapshots",
         "parameters": [
           {
@@ -5858,9 +5858,12 @@
           "importance"
         ]
       },
-      "ComparisonSourceDto": {
+      "OutlookSourceDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string"
+          },
           "name": {
             "type": "string",
             "example": "U.S. Bureau of Labor Statistics"
@@ -5868,11 +5871,18 @@
           "url": {
             "type": "string",
             "nullable": true
+          },
+          "lastCheckedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
+          "id",
           "name",
-          "url"
+          "url",
+          "lastCheckedAt"
         ]
       },
       "ComparisonSalaryDto": {
@@ -5926,7 +5936,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/ComparisonSourceDto"
+                "$ref": "#/components/schemas/OutlookSourceDto"
               }
             ]
           }
@@ -5970,7 +5980,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/ComparisonSourceDto"
+                "$ref": "#/components/schemas/OutlookSourceDto"
               }
             ]
           }
@@ -6294,6 +6304,14 @@
             "description": "Banner background for the detail page",
             "nullable": true
           },
+          "typicalEducationNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "certificationsNote": {
+            "type": "string",
+            "nullable": true
+          },
           "skills": {
             "type": "array",
             "items": {
@@ -6315,6 +6333,8 @@
           "roleSummary",
           "exampleActivities",
           "imageUrl",
+          "typicalEducationNote",
+          "certificationsNote",
           "skills",
           "topicCount",
           "resourceCount"
@@ -6341,6 +6361,15 @@
           "sourceId": {
             "type": "string",
             "nullable": true
+          },
+          "source": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OutlookSourceDto"
+              }
+            ]
           },
           "period": {
             "type": "string",
@@ -6417,6 +6446,7 @@
           "type",
           "geography",
           "sourceId",
+          "source",
           "period",
           "median",
           "percentile25",

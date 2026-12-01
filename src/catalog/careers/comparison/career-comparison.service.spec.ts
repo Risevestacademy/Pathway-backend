@@ -19,6 +19,7 @@ import {
 type OutlookRow = CareerComparisonRow['outlook'][number];
 
 const createdAt = new Date('2026-01-01T00:00:00.000Z');
+const sourceCheckedAt = new Date('2026-05-01T00:00:00.000Z');
 
 const outlookRow = (overrides: Partial<OutlookRow>): OutlookRow => ({
   id: 'outlook-1',
@@ -26,7 +27,12 @@ const outlookRow = (overrides: Partial<OutlookRow>): OutlookRow => ({
   type: OutlookType.SALARY,
   geography: 'Lagos, Nigeria',
   sourceId: 'source-1',
-  source: { name: 'Local salary survey', url: 'https://example.com/salaries' },
+  source: {
+    id: 'source-1',
+    name: 'Local salary survey',
+    url: 'https://example.com/salaries',
+    lastCheckedAt: sourceCheckedAt,
+  },
   period: 'Q2 2025',
   median: new Prisma.Decimal('4500000'),
   percentile25: null,
@@ -73,6 +79,7 @@ const careerRow = (
   iconKey: 'backend',
   targetLevels: [TargetLevel.RECENT_GRAD],
   typicalEducationNote: 'Degree in computing or equivalent.',
+  certificationsNote: 'Portfolio matters more.',
   field: {
     id: 'field-1',
     name: 'Software Engineering',
@@ -251,8 +258,10 @@ describe('CareerComparisonService', () => {
           payPeriod: 'year',
           grossOrNet: 'gross',
           source: {
+            id: 'source-1',
             name: 'Local salary survey',
             url: 'https://example.com/salaries',
+            lastCheckedAt: sourceCheckedAt,
           },
         },
         demand: {
@@ -260,8 +269,10 @@ describe('CareerComparisonService', () => {
           period: '2025',
           demandLevel: Demand.HIGH,
           source: {
+            id: 'source-1',
             name: 'Local salary survey',
             url: 'https://example.com/salaries',
+            lastCheckedAt: sourceCheckedAt,
           },
         },
         pathway: {
