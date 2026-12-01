@@ -188,17 +188,8 @@ export class SkillMatchDto {
   requiredSkillCount: number;
 
   @ApiProperty({
-    type: Number,
-    nullable: true,
-    example: 67,
-    description:
-      'Share of required skills the user listed, 0 to 100; null when the career has no required skills',
-  })
-  percentage: number | null;
-
-  @ApiProperty({
     type: [NiceToHaveSkillMatchDto],
-    description: 'Listed but not counted in the percentage',
+    description: 'Listed but not counted against the required skills',
   })
   niceToHaveSkills: NiceToHaveSkillMatchDto[];
 }

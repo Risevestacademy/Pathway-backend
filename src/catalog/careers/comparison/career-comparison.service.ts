@@ -4,6 +4,7 @@ import {
   OutlookType,
   Prisma,
   SkillImportance,
+  UserSkillStatus,
 } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../prisma';
 import { CareerOverviewSkillDto } from '../dto/career-overview.dto';
@@ -153,10 +154,6 @@ export class CareerComparisonService {
     return {
       matchedRequiredSkills,
       requiredSkillCount: required.length,
-      percentage:
-        required.length === 0
-          ? null
-          : Math.round((matchedRequiredSkills.length / required.length) * 100),
       niceToHaveSkills: career.skills
         .filter(({ importance }) => importance === SkillImportance.NICE_TO_HAVE)
         .map(({ id, name }) => ({ id, name, matched: owned.has(id) })),
@@ -165,7 +162,10 @@ export class CareerComparisonService {
 
   private async findUserSkillIds(userId: string): Promise<string[]> {
     const skills = await this.prisma.userSkill.findMany({
-      where: { userId },
+      where: {
+        userId,
+        OR: [{ status: UserSkillStatus.HAVE }, { onProfile: true }],
+      },
       select: { skillId: true },
     });
     return skills.map(({ skillId }) => skillId);
