@@ -48,6 +48,18 @@ export class RevisionSessionResponseDto {
   })
   publishedAt!: Date | null;
 
+  @ApiProperty({
+    type: Boolean,
+    description:
+      'True if this session created its underlying context row (a new career). ' +
+      'Discarding a DRAFT session whose `createdCareer` is true also deletes ' +
+      'the DRAFT career. A promoted (published) career is never deleted by ' +
+      'discard, regardless of this flag. A DRAFT session with ' +
+      '`createdCareer: true` always owns a still-DRAFT career, so the ' +
+      'confirmation copy can treat this flag as "discard deletes the career."',
+  })
+  createdCareer!: boolean;
+
   @ApiProperty({ type: [RevisionSummaryDto] })
   revisions!: RevisionSummaryDto[];
 }
