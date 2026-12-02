@@ -39,6 +39,12 @@ import type {
   SaveDraftDto,
   SnapshotResponseDto,
 } from './dto';
+import { randomUUID } from 'node:crypto';
+import {
+  InReviewSessionsQueryDto,
+  InReviewSessionsResponseDto,
+  InReviewSessionSummaryDto,
+} from './dto/in-review-sessions.dto';
 
 // ─────────────────────────────────────────────────────────────────────
 // Constants
@@ -1549,6 +1555,7 @@ export class PublishingService {
     contextType: ContentType;
     contextId: string;
     status: RevisionStatus;
+    createdCareer: boolean;
     createdById: string;
     createdAt: Date;
     updatedAt: Date;
@@ -1569,6 +1576,7 @@ export class PublishingService {
       contextId: session.contextId,
       status: session.status,
       createdById: session.createdById,
+      createdCareer: session.createdCareer,
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
       submittedAt: session.submittedAt,
@@ -1682,13 +1690,6 @@ export const decodeCursor = (s: string): { submittedAt: Date; id: string } => {
 // ─────────────────────────────────────────────────────────────────────
 // Small helpers
 // ─────────────────────────────────────────────────────────────────────
-
-import { randomUUID } from 'node:crypto';
-import {
-  InReviewSessionsQueryDto,
-  InReviewSessionsResponseDto,
-  InReviewSessionSummaryDto,
-} from './dto/in-review-sessions.dto';
 
 function dedupeByCodeAndEntityId<T extends { code: string; entityId?: string }>(
   items: T[],
