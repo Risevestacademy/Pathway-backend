@@ -104,7 +104,8 @@ describe('RolesGuard (e2e)', () => {
     const user = await registerAndVerify(app, apiPrefix, {
       email: `e2e-roles-user-${Date.now()}@test.com`,
       password,
-      fullName: 'Ada Obi',
+      firstName: 'Ed',
+      lastName: 'Itor',
       platform: 'web',
     });
     userId = user.id;
@@ -115,7 +116,8 @@ describe('RolesGuard (e2e)', () => {
     const admin = await registerAndVerify(app, apiPrefix, {
       email: adminEmail,
       password,
-      fullName: 'Admin Obi',
+      firstName: 'Admin',
+      lastName: 'Obi',
       platform: 'web',
     });
     adminId = admin.id;
@@ -182,7 +184,7 @@ describe('RolesGuard (e2e)', () => {
         const staff = await registerAndVerify(app, apiPrefix, {
           email,
           password,
-          fullName: 'Staff Obi',
+          firstName: 'Staff Obi',
           platform: 'web',
         });
         staffIds.push(staff.id);
@@ -231,13 +233,25 @@ describe('RolesGuard (e2e)', () => {
     it('returns 403 for a token with an unknown role', async () => {
       const config =
         app.get<ConfigService<EnvironmentVariables, true>>(ConfigService);
+
+      // Forge a token that passes the per-request session check but carries
+      // a role the RolesGuard doesn't recognise.
+      const current = await prisma.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { email: true, tokenVersion: true },
+      });
+
       const token = await new JwtService().signAsync(
-        { sub: userId, email: 'unknown-role@test.com', role: 'SUPERUSER' },
+        {
+          sub: userId,
+          email: current.email,
+          role: 'SUPERUSER',
+          tv: current.tokenVersion,
+        },
         { secret: config.get('JWT_ACCESS_SECRET'), expiresIn: '5m' },
       );
 
       const response = await minRoleProbe('editor', token).expect(403);
-
       expect(response.body.error).toBe('FORBIDDEN');
     });
   });
