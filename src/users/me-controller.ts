@@ -4,11 +4,13 @@ import {
   HttpCode,
   HttpStatus,
   Patch,
+  Post,
   UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiNoContentResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiResponse,
   ApiTags,
@@ -17,6 +19,10 @@ import { CurrentUser, JwtAuthGuard, type AuthenticatedUser } from '../common';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { UserAccountSettingsService } from './user-account-settings.service';
 import { AuthThrottle } from '../common/throttler';
+import { RequestEmailChangeDto } from './dto/request-email-change.dto';
+import { UserResponseDto } from './dto/user-response.dto';
+import { VerifyEmailChangeDto } from './dto/verify-email-change.dto';
+import { UserResponse } from './users.service';
 
 @ApiTags('Me - Settings - Account')
 @ApiBearerAuth()

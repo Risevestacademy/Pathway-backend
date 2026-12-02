@@ -14,7 +14,7 @@ import { RequestEmailChangeDto } from './dto/request-email-change.dto';
 import { hashToken } from '../auth/utils/hashToken';
 import { VerifyEmailChangeDto } from './dto/verify-email-change.dto';
 import { randomInt } from 'crypto';
-import { Prisma } from '../../src/generated/prisma/client';
+import { Prisma } from '../generated/prisma/client';
 
 const BCRYPT_ROUNDS = 12;
 const OTP_TTL_MINUTES = 15;
