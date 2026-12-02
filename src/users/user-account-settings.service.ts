@@ -135,7 +135,7 @@ export class UserAccountSettingsService {
       );
     }
 
-    const newEmail = dto.newEmail.toLocaleLowerCase();
+    const newEmail = dto.newEmail.trim().toLocaleLowerCase();
 
     if (newEmail === user.email) {
       throw new DomainException(

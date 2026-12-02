@@ -3,6 +3,8 @@ import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { UserAccountSettingsService } from '../../user-account-settings.service';
 import { PrismaService } from '../../../prisma';
+import { UsersService } from '../../users.service';
+import { NotificationService } from '../../../notifications';
 import {
   makePrismaMock,
   makeTxMock,
@@ -14,16 +16,20 @@ export type AccountSettingsTestContext = {
   service: UserAccountSettingsService;
   txMock: TxMock;
   prismaMock: PrismaMock;
+  usersMock: {
+    findById: jest.Mock<() => Promise<unknown>>;
+    toUserResponse: jest.Mock<(u: unknown) => unknown>;
+  };
+  notificationsMock: {
+    send: jest.Mock<
+      (to: string, template: string, data: object) => Promise<void>
+    >;
+  };
   logSpy: jest.SpiedFunction<Logger['log']>;
   warnSpy: jest.SpiedFunction<Logger['warn']>;
+  errorSpy: jest.SpiedFunction<Logger['error']>;
 };
 
-/**
- * Wire up the per-test scaffolding for a UserAccountSettingsService spec.
- *
- * Returns a getter so tests read `ctx().service` — the context is recreated
- * fresh in `beforeEach`, matching the publishing helper pattern.
- */
 export const useAccountSettingsTestContext =
   (): (() => AccountSettingsTestContext) => {
     let ctx: AccountSettingsTestContext;
@@ -33,15 +39,29 @@ export const useAccountSettingsTestContext =
       const txMock = makeTxMock();
       const prismaMock = makePrismaMock(txMock);
 
-      // Default happy-path wiring; individual tests override with
-      // `.mockResolvedValueOnce` / `.mockResolvedValue`.
       txMock.user.update.mockResolvedValue({});
       txMock.refreshToken.updateMany.mockResolvedValue({ count: 0 });
+      txMock.emailChangeOtp.updateMany.mockResolvedValue({ count: 1 });
+      txMock.emailChangeOtp.create.mockResolvedValue({});
+
+      const usersMock = {
+        findById: jest.fn<() => Promise<unknown>>(),
+        toUserResponse: jest
+          .fn<(u: unknown) => unknown>()
+          .mockImplementation((u) => u),
+      };
+      const notificationsMock = {
+        send: jest
+          .fn<(to: string, template: string, data: object) => Promise<void>>()
+          .mockResolvedValue(undefined),
+      };
 
       const module: TestingModule = await Test.createTestingModule({
         providers: [
           UserAccountSettingsService,
           { provide: PrismaService, useValue: prismaMock },
+          { provide: UsersService, useValue: usersMock },
+          { provide: NotificationService, useValue: notificationsMock },
         ],
       }).compile();
 
@@ -55,11 +75,24 @@ export const useAccountSettingsTestContext =
       const warnSpy = jest
         .spyOn(Logger.prototype, 'warn')
         .mockImplementation(() => undefined);
+      const errorSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
 
-      ctx = { service, txMock, prismaMock, logSpy, warnSpy };
+      ctx = {
+        service,
+        txMock,
+        prismaMock,
+        usersMock,
+        notificationsMock,
+        logSpy,
+        warnSpy,
+        errorSpy,
+      };
       (ctx as unknown as { _spies: jest.SpiedFunction<never>[] })._spies = [
         logSpy,
         warnSpy,
+        errorSpy,
       ] as never;
     });
 
