@@ -46,6 +46,24 @@ export type OpportunityDetailRow = Prisma.OpportunityGetPayload<{
   select: typeof OPPORTUNITY_DETAIL_SELECT;
 }>;
 
+const WITH_SAVES_DETAIL_SELECT = {
+  ...OPPORTUNITY_DETAIL_SELECT,
+  saves: { select: { userId: true } },
+} satisfies Prisma.OpportunitySelect;
+
+export type OpportunityDetailWithSavesRow = Prisma.OpportunityGetPayload<{
+  select: typeof WITH_SAVES_DETAIL_SELECT;
+}>;
+
+export const buildOpportunityDetailSelect = (userId?: string) => {
+  if (!userId) return OPPORTUNITY_DETAIL_SELECT;
+
+  return {
+    ...OPPORTUNITY_DETAIL_SELECT,
+    saves: { where: { userId }, select: { userId: true } },
+  } satisfies Prisma.OpportunitySelect;
+};
+
 export const toOpportunityDetail = (
   row: OpportunityDetailRow,
   now: Date,
@@ -66,4 +84,12 @@ export const toOpportunityDetail = (
   deadline: row.deadline,
   careers: row.careers.map(({ career }) => career),
   skills: row.skills.map(({ skill }) => skill),
+});
+
+export const toOpportunityDetailWithSave = (
+  row: OpportunityDetailWithSavesRow,
+  now: Date,
+): OpportunityDetailDto => ({
+  ...toOpportunityDetail(row, now),
+  isSaved: row.saves.length > 0,
 });

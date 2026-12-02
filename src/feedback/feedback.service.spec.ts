@@ -43,6 +43,7 @@ describe('FeedbackService', () => {
     pathwayStepTask: { findFirst: findFirst(), findMany: findMany() },
     resource: { findFirst: findFirst(), findMany: findMany() },
     outlookData: { findFirst: findFirst(), findMany: findMany() },
+    opportunity: { findFirst: findFirst(), findMany: findMany() },
     // Runs a callback with this mock as the transaction client, and awaits a
     // list of operations
     $transaction: jest.fn(
@@ -225,6 +226,48 @@ describe('FeedbackService', () => {
       });
     });
 
+    it('stores a report against a closed but verified listing as OPPORTUNITY', async () => {
+      mockPrismaService.opportunity.findFirst.mockResolvedValue({
+        id: 'opp-1',
+      });
+
+      await service.submitFeedback({
+        category: 'INCORRECT_CONTENT',
+        description: 'This listing is a scam.',
+        section: 'GENERAL',
+        targetType: 'OPPORTUNITY',
+        targetId: 'opp-1',
+      });
+
+      expect(mockPrismaService.opportunity.findFirst).toHaveBeenCalledWith({
+        where: { id: 'opp-1', verification: 'VERIFIED' },
+        select: { id: true },
+      });
+      expect(create()).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          targetType: 'OPPORTUNITY',
+          targetId: 'opp-1',
+        }),
+        select: { id: true },
+      });
+    });
+
+    it('rejects an unknown listing id with 404 and stores nothing', async () => {
+      mockPrismaService.opportunity.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.submitFeedback({
+          category: 'OTHER',
+          description: 'No such listing.',
+          section: 'GENERAL',
+          targetType: 'OPPORTUNITY',
+          targetId: 'missing',
+        }),
+      ).rejects.toThrow(new NotFoundException('Target not found'));
+
+      expect(create()).not.toHaveBeenCalled();
+    });
+
     it('needs no targetId for OTHER and drops one that is sent', async () => {
       await service.submitFeedback({
         category: 'OTHER',
@@ -312,12 +355,12 @@ describe('FeedbackService', () => {
 
       expect(result).toEqual({ message: 'Feedback received' });
       expect(logSpy).toHaveBeenCalledWith(
-        { feedbackId: 'feedback-1', targetType: 'OTHER' },
+        { feedbackId: 'feedback-1', targetType: 'OTHER', targetId: null },
         'Feedback submitted',
       );
     });
 
-    it('logs the feedback id and target type but never the email or description', async () => {
+    it('logs the feedback id, target type and id but never the email or description', async () => {
       mockPrismaService.career.findFirst.mockResolvedValue({ id: 'career-1' });
 
       await service.submitFeedback({
@@ -330,7 +373,11 @@ describe('FeedbackService', () => {
 
       expect(logSpy).toHaveBeenCalledTimes(1);
       expect(logSpy).toHaveBeenCalledWith(
-        { feedbackId: 'feedback-1', targetType: 'CAREER' },
+        {
+          feedbackId: 'feedback-1',
+          targetType: 'CAREER',
+          targetId: 'career-1',
+        },
         'Feedback submitted',
       );
       const logged = JSON.stringify([logSpy.mock.calls, warnSpy.mock.calls]);

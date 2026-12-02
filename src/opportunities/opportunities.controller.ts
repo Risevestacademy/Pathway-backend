@@ -77,7 +77,14 @@ export class OpportunitiesController {
   @ApiOperation({
     summary: 'Get one opportunity',
     description:
-      'Public. Returns a VERIFIED listing with its careers and skills. A listing past its deadline is still returned, with status CLOSED, so the client can show its closed banner. Draft and withdrawn listings return 404, the same as an unknown id.',
+      'Public. Returns a VERIFIED listing with its careers and skills. A listing past its deadline is still returned, with status CLOSED, so the client can show its closed banner. Draft and withdrawn listings return 404, the same as an unknown id. A valid access token adds isSaved; an invalid or expired token is treated as anonymous and sets the X-Auth-Status response header.',
+  })
+  @ApiHeader({
+    name: 'X-Auth-Status',
+    required: false,
+    enum: ['expired', 'invalid'],
+    description:
+      'Present only when an Authorization header was sent but rejected. The request is served as anonymous.',
   })
   @ApiParam({ name: 'id', description: 'Opportunity UUID' })
   @ApiResponse({ status: 200, type: OpportunityDetailDto })
@@ -86,11 +93,13 @@ export class OpportunitiesController {
     status: 404,
     description: 'Opportunity does not exist, or is a draft or withdrawn',
   })
+  @UseGuards(OptionalJwtAuthGuard)
   @Get(':id')
   async getOpportunityById(
+    @CurrentUser() user: AuthenticatedUser | undefined,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<OpportunityDetailDto> {
-    return this.opportunitiesService.getOpportunityById(id);
+    return this.opportunitiesService.getOpportunityById(id, user?.id);
   }
 
   @ApiBearerAuth()

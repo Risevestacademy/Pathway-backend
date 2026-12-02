@@ -164,6 +164,7 @@ enum FeedbackTargetType {
   TASK
   OUTLOOK
   CERTIFICATION
+  OPPORTUNITY
   OTHER
 }
 

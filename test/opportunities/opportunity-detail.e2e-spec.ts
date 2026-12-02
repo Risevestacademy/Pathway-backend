@@ -5,12 +5,19 @@ import request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { apiPrefix as resolveApiPrefix, configureApp } from '../../src/common';
 import { EnvironmentVariables } from '../../src/config';
+import { NotificationService } from '../../src/notifications';
 import { PrismaService } from '../../src/prisma';
 import {
   OpportunityType,
   OpportunityVerification,
 } from '../../src/generated/prisma/client';
 import { CatalogFixture, cleanupCatalog, seedCatalog } from '../utils/catalog';
+import {
+  notificationMock,
+  registerAndVerify,
+  wireNotificationMock,
+  type RegisteredUser,
+} from '../utils/auth';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -29,8 +36,29 @@ describe('GET /opportunities/:id (e2e)', () => {
     string
   >;
 
+  const createdUserIds: string[] = [];
+
   const detail = (id: string) =>
     request(app.getHttpServer()).get(`${apiPrefix}/opportunities/${id}`);
+
+  const detailAs = (user: RegisteredUser, id: string) =>
+    request(app.getHttpServer())
+      .get(`${apiPrefix}/opportunities/${id}`)
+      .set('Authorization', `Bearer ${user.accessToken}`);
+
+  const registerUser = async (label: string): Promise<RegisteredUser> => {
+    const registered = await registerAndVerify(app, apiPrefix, {
+      email: `${marker}-${label}-${Date.now()}@test.com`,
+    });
+    createdUserIds.push(registered.id);
+    return registered;
+  };
+
+  const save = (user: RegisteredUser, id: string) =>
+    request(app.getHttpServer())
+      .put(`${apiPrefix}/opportunities/${id}/save`)
+      .set('Authorization', `Bearer ${user.accessToken}`)
+      .expect(200);
 
   const createOpportunity = async (
     key: keyof typeof ids,
@@ -66,7 +94,10 @@ describe('GET /opportunities/:id (e2e)', () => {
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(NotificationService)
+      .useValue(notificationMock)
+      .compile();
 
     app = moduleFixture.createNestApplication();
     configureApp(app);
@@ -75,6 +106,7 @@ describe('GET /opportunities/:id (e2e)', () => {
     )}`;
     prisma = app.get(PrismaService);
     await app.listen(0, '127.0.0.1');
+    wireNotificationMock();
 
     catalog = await seedCatalog(prisma, { suffix: marker });
     skillId = (await prisma.skill.create({ data: { name: `${marker} skill` } }))
@@ -96,6 +128,7 @@ describe('GET /opportunities/:id (e2e)', () => {
 
   afterAll(async () => {
     if (prisma) {
+      await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
       await prisma.opportunity.deleteMany({
         where: { title: { contains: marker } },
       });
@@ -156,6 +189,23 @@ describe('GET /opportunities/:id (e2e)', () => {
     ]) {
       expect(body).not.toHaveProperty(key);
     }
+  });
+
+  it('shows isSaved true for the caller who saved the listing', async () => {
+    const saver = await registerUser('saver');
+    await save(saver, ids.visible);
+
+    const { body } = await detailAs(saver, ids.visible).expect(200);
+
+    expect(body.isSaved).toBe(true);
+  });
+
+  it('shows isSaved false for a signed-in caller who has not saved it', async () => {
+    const other = await registerUser('other');
+
+    const { body } = await detailAs(other, ids.visible).expect(200);
+
+    expect(body.isSaved).toBe(false);
   });
 
   it.each<[string, () => string]>([

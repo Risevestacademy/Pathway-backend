@@ -7,7 +7,9 @@ import {
   buildOpportunityDetailWhere,
   OPPORTUNITY_DETAIL_SELECT,
   toOpportunityDetail,
+  toOpportunityDetailWithSave,
   type OpportunityDetailRow,
+  type OpportunityDetailWithSavesRow,
 } from './opportunity-detail';
 
 describe('opportunity detail', () => {
@@ -120,6 +122,25 @@ describe('opportunity detail', () => {
       expect(result).not.toHaveProperty('verifiedById');
       expect(result).not.toHaveProperty('verification');
       expect(result).not.toHaveProperty('deadlineUnknown');
+    });
+  });
+
+  describe('toOpportunityDetailWithSave', () => {
+    const withSaves = (
+      saves: { userId: string }[],
+    ): OpportunityDetailWithSavesRow => ({ ...row(), saves });
+
+    it('sets isSaved true when the caller has saved the listing', () => {
+      expect(
+        toOpportunityDetailWithSave(withSaves([{ userId: 'user-1' }]), now)
+          .isSaved,
+      ).toBe(true);
+    });
+
+    it('sets isSaved false when the caller has not saved the listing', () => {
+      expect(toOpportunityDetailWithSave(withSaves([]), now).isSaved).toBe(
+        false,
+      );
     });
   });
 
