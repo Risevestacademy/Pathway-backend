@@ -82,7 +82,26 @@ describe('POST /admin/sessions/:id/publish — publish (e2e)', () => {
   // fixture — Career.title and Career.slug are @unique, and using a fixed
   // value across two fixtures in the same suite violates the constraint on the
   // second publish.
-  const seedApprovedNewCareer = async (opts: { baseVersion?: number } = {}) => {
+  // Publishing a career needs at least one pathway step
+  const addPathwayStep = (careerId: string) =>
+    prisma.pathway.create({
+      data: {
+        careerId,
+        title: 'Pathway',
+        steps: {
+          create: {
+            title: 'Step 1',
+            learningObjective: 'Learn the basics',
+            expectedActivity: 'Practise',
+            order: 1,
+          },
+        },
+      },
+    });
+
+  const seedApprovedNewCareer = async (
+    opts: { baseVersion?: number; withStep?: boolean } = {},
+  ) => {
     const index = fixtures.length;
     const { fieldId, skillId } = await seedFieldAndSkill(`new-${index}`);
     const publishedTitle = `Published Title ${marker}-${index}`;
@@ -117,6 +136,7 @@ describe('POST /admin/sessions/:id/publish — publish (e2e)', () => {
       where: { id: rev.id },
       data: { contentId: fixture.contextId },
     });
+    if (opts.withStep ?? true) await addPathwayStep(fixture.contextId);
     fixtures.push(fixture);
     return { fixture, publishedTitle };
   };
@@ -153,6 +173,7 @@ describe('POST /admin/sessions/:id/publish — publish (e2e)', () => {
       },
     });
     seededCareerIds.push(career.id);
+    await addPathwayStep(career.id);
 
     const fixture = await seedSession(prisma, {
       marker: `${marker}-existing-${index}`,
@@ -287,6 +308,41 @@ describe('POST /admin/sessions/:id/publish — publish (e2e)', () => {
   // boundaries, ADR-7, Phase A). The equivalent behaviour moves to
   // `test/revision-sessions/pathway-step.e2e-spec.ts` in Phase D.
   // Recorded in the PR deletion list.
+
+  it('returns 400 NO_PATHWAY_STEPS and writes nothing for a new career with no steps', async () => {
+    const { fixture } = await seedApprovedNewCareer({ withStep: false });
+
+    const res = await publishApi(
+      app,
+      apiPrefix,
+      users.tokens[Role.PUBLISHER],
+      fixture.sessionId,
+    ).expect(400);
+
+    expect(res.body.code).toBe('PLAN_BLOCKED');
+    expect(res.body.details.blockers).toEqual([
+      expect.objectContaining({
+        code: 'NO_PATHWAY_STEPS',
+        message: 'Career must have at least one pathway step',
+      }),
+    ]);
+
+    const career = await prisma.career.findUniqueOrThrow({
+      where: { id: fixture.contextId },
+    });
+    expect(career.status).toBe(CareerStatus.DRAFT);
+    expect(career.version).toBe(1);
+
+    const session = await prisma.revisionSession.findUniqueOrThrow({
+      where: { id: fixture.sessionId },
+    });
+    expect(session.status).toBe(RevisionStatus.APPROVED);
+
+    const events = await prisma.contentRevisionPublishEvent.count({
+      where: { contentType: 'CAREER', contentId: fixture.contextId },
+    });
+    expect(events).toBe(0);
+  });
 
   // ───────────────────────────────────────────────────────────────────
   // createdCareer: false (existing career)
