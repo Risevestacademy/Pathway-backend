@@ -597,6 +597,114 @@ describe('SkillsAssessmentService', () => {
       expect(result.startStepTitle).toBe('Step 1');
       expect(result.startStepDescription).toBe('Step 1 description');
     });
+
+    it('lists an answered Not sure skill as a gap with its status', async () => {
+      const assessedAt = new Date('2026-11-20T10:00:00.000Z');
+      mockPrisma.userPathway.findFirst.mockResolvedValue(buildSaveRow(null));
+      mockPrisma.pathwayStep.findMany.mockResolvedValue([
+        buildStep('step-1', 1, ['skill-a']),
+      ]);
+      mockPrisma.userSkill.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          { skillId: 'skill-a', status: UserSkillStatus.NOT_SURE, assessedAt },
+        ]);
+      mockPrisma.userSkill.upsert.mockResolvedValue({ id: 'us-1' });
+
+      const result = await service.saveAssessment('user-1', {
+        skills: [{ skillId: 'skill-a', status: UserSkillStatus.NOT_SURE }],
+      });
+
+      expect(result.gaps).toEqual([
+        {
+          skillId: 'skill-a',
+          skillName: 'Name of skill-a',
+          stepId: 'step-1',
+          stepTitle: 'Step 1',
+          stepOrder: 1,
+          status: UserSkillStatus.NOT_SURE,
+        },
+      ]);
+    });
+
+    it('leaves an unanswered Not sure skill out of the gaps', async () => {
+      mockPrisma.userPathway.findFirst.mockResolvedValue(buildSaveRow(null));
+      mockPrisma.pathwayStep.findMany.mockResolvedValue([
+        buildStep('step-1', 1, ['skill-a']),
+      ]);
+      mockPrisma.userSkill.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          {
+            skillId: 'skill-a',
+            status: UserSkillStatus.NOT_SURE,
+            assessedAt: null,
+          },
+        ]);
+      mockPrisma.userSkill.upsert.mockResolvedValue({ id: 'us-1' });
+
+      const result = await service.saveAssessment('user-1', {
+        skills: [{ skillId: 'skill-a', status: UserSkillStatus.NOT_SURE }],
+      });
+
+      expect(result.gaps).toEqual([]);
+      expect(result.stats.notSure).toBe(0);
+    });
+
+    it('orders mixed Dont have and Not sure gaps by step', async () => {
+      const assessedAt = new Date('2026-11-20T10:00:00.000Z');
+      mockPrisma.userPathway.findFirst.mockResolvedValue(buildSaveRow(null));
+      mockPrisma.pathwayStep.findMany.mockResolvedValue([
+        buildStep('step-1', 1, ['skill-a']),
+        buildStep('step-2', 2, ['skill-b']),
+      ]);
+      mockPrisma.userSkill.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          { skillId: 'skill-b', status: UserSkillStatus.NOT_SURE, assessedAt },
+          { skillId: 'skill-a', status: UserSkillStatus.DONT_HAVE },
+        ]);
+      mockPrisma.userSkill.upsert.mockResolvedValue({ id: 'us-1' });
+      mockPrisma.userPathway.update.mockResolvedValue({});
+
+      const result = await service.saveAssessment('user-1', {
+        skills: [
+          { skillId: 'skill-a', status: UserSkillStatus.DONT_HAVE },
+          { skillId: 'skill-b', status: UserSkillStatus.NOT_SURE },
+        ],
+      });
+
+      expect(result.gaps.map((gap) => gap.skillId)).toEqual([
+        'skill-a',
+        'skill-b',
+      ]);
+      expect(result.gaps.map((gap) => gap.status)).toEqual([
+        UserSkillStatus.DONT_HAVE,
+        UserSkillStatus.NOT_SURE,
+      ]);
+    });
+
+    it('does not move the starting point for a Not sure only save', async () => {
+      const assessedAt = new Date('2026-11-20T10:00:00.000Z');
+      mockPrisma.userPathway.findFirst.mockResolvedValue(buildSaveRow(null));
+      mockPrisma.pathwayStep.findMany.mockResolvedValue([
+        buildStep('step-1', 1, ['skill-a']),
+      ]);
+      mockPrisma.userSkill.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          { skillId: 'skill-a', status: UserSkillStatus.NOT_SURE, assessedAt },
+        ]);
+      mockPrisma.userSkill.upsert.mockResolvedValue({ id: 'us-1' });
+
+      const result = await service.saveAssessment('user-1', {
+        skills: [{ skillId: 'skill-a', status: UserSkillStatus.NOT_SURE }],
+      });
+
+      expect(mockPrisma.userPathway.update).not.toHaveBeenCalled();
+      expect(result.startStepId).toBeNull();
+      expect(result.allGapsClosed).toBe(true);
+    });
   });
 
   describe('resetAssessment', () => {

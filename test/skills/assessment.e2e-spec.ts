@@ -33,6 +33,7 @@ interface SkillGapBody {
   stepId: string;
   stepTitle: string;
   stepOrder: number;
+  status: UserSkillStatus;
 }
 
 interface SaveAssessmentBody {
@@ -382,6 +383,31 @@ describe('Me — Skills Assessment (e2e)', () => {
       });
       expect(body.gaps[0].skillName).toEqual(expect.any(String));
       expect(body.gaps[0].stepTitle).toEqual(expect.any(String));
+    });
+
+    it('lists Not yet and Not sure answers as gaps with their statuses', async () => {
+      const user = await registerUser('not-sure-gaps');
+      await saveActive(user);
+
+      const response = await putAssessment(user, {
+        skills: [
+          { skillId: skillAId, status: UserSkillStatus.DONT_HAVE },
+          { skillId: skillBId, status: UserSkillStatus.NOT_SURE },
+        ],
+      }).expect(200);
+
+      const body = response.body as SaveAssessmentBody;
+
+      expect(body.gaps).toHaveLength(2);
+      expect(body.gaps.map((gap) => gap.stepOrder)).toEqual([1, 1]);
+
+      const statusBySkill = Object.fromEntries(
+        body.gaps.map((gap) => [gap.skillId, gap.status]),
+      );
+      expect(statusBySkill).toEqual({
+        [skillAId]: UserSkillStatus.DONT_HAVE,
+        [skillBId]: UserSkillStatus.NOT_SURE,
+      });
     });
 
     it('leaves an unanswered profile skill out of the stats', async () => {

@@ -68,6 +68,9 @@ export class SkillGapDto {
 
   @ApiProperty()
   stepOrder: number;
+
+  @ApiProperty({ enum: [UserSkillStatus.DONT_HAVE, UserSkillStatus.NOT_SURE] })
+  status: UserSkillStatus;
 }
 
 export class SaveAssessmentResponseDto {
