@@ -18,6 +18,7 @@ const baseSnapshot = (): ResourceSnapshot => ({
   provider: 'Example Academy',
   costStatus: 'PAID',
   certificationCost: '100.00',
+  certificationCurrency: 'USD',
   curationRationale: 'Covers the basics.',
   lastCheckedDate: '2026-01-01T00:00:00.000Z',
   status: 'ACTIVE',
@@ -38,6 +39,7 @@ const liveFromSnapshot = (s: ResourceSnapshot): LiveResourceForPlan => ({
     s.certificationCost === null
       ? null
       : new Prisma.Decimal(s.certificationCost),
+  certificationCurrency: s.certificationCurrency,
   curationRationale: s.curationRationale,
   lastCheckedDate: new Date(s.lastCheckedDate),
   status: s.status,
@@ -133,10 +135,40 @@ describe('ResourceRevisionStrategy', () => {
         ...baseSnapshot(),
         description: null,
         certificationCost: null,
+        certificationCurrency: null,
         estimatedWeeks: null,
         outcomes: [],
       };
       expect(strategy.validate(snapshot)).toEqual([]);
+    });
+
+    it('reports a certificationCost without a currency', () => {
+      expect(
+        strategy.validate({ ...baseSnapshot(), certificationCurrency: null }),
+      ).toEqual([
+        'certificationCurrency: required when certificationCost is set',
+      ]);
+    });
+
+    it.each(['usd', 'US', 'USDT', 'U$D'])(
+      'reports a malformed currency code %s',
+      (certificationCurrency) => {
+        expect(
+          strategy.validate({ ...baseSnapshot(), certificationCurrency }),
+        ).toEqual([
+          'certificationCurrency: must be a three-letter ISO 4217 code',
+        ]);
+      },
+    );
+
+    it('accepts a cost with a valid currency', () => {
+      expect(
+        strategy.validate({
+          ...baseSnapshot(),
+          certificationCost: '45000',
+          certificationCurrency: 'NGN',
+        }),
+      ).toEqual([]);
     });
   });
 
@@ -202,6 +234,22 @@ describe('ResourceRevisionStrategy', () => {
       );
       expect(plan.operations).toEqual([
         expect.objectContaining({ field: 'certificationCost', after: null }),
+      ]);
+    });
+
+    it('emits an update when only the currency changes', () => {
+      const plan = strategy.plan(
+        live,
+        { ...baseSnapshot(), certificationCurrency: 'GBP' },
+        0,
+      );
+      expect(plan.operations).toEqual([
+        expect.objectContaining({
+          kind: 'update',
+          field: 'certificationCurrency',
+          before: 'USD',
+          after: 'GBP',
+        }),
       ]);
     });
 
