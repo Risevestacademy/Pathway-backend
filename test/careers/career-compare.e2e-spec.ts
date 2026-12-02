@@ -9,6 +9,7 @@ import { EnvironmentVariables } from '../../src/config';
 import {
   OutlookType,
   SkillImportance,
+  UserSkillStatus,
 } from '../../src/generated/prisma/client';
 import { NotificationService } from '../../src/notifications';
 import { PrismaService } from '../../src/prisma';
@@ -27,9 +28,13 @@ describe('Career comparison (e2e)', () => {
   let apiPrefix: string;
   let catalog: CatalogFixture;
   let user: RegisteredUser;
-  let skillId: string;
+  const skillIds: string[] = [];
+  let haveSkillId: string;
+  let profileSkillId: string;
+  let sourceId: string;
 
   const marker = `e2e-career-compare-${Date.now()}`;
+  const sourceCheckedAt = new Date('2026-05-01T00:00:00.000Z');
   const unknownId = '00000000-0000-4000-8000-000000000000';
 
   const compare = (ids: string) =>
@@ -71,22 +76,64 @@ describe('Career comparison (e2e)', () => {
       email: `${marker}@test.com`,
     });
 
-    const skill = await prisma.skill.create({
-      data: { name: `E2E Skill ${marker}` },
-    });
-    skillId = skill.id;
+    const makeSkill = async (name: string) => {
+      const skill = await prisma.skill.create({
+        data: { name: `${name} ${marker}` },
+      });
+      skillIds.push(skill.id);
+      return skill.id;
+    };
 
-    await prisma.careerSkill.create({
+    haveSkillId = await makeSkill('E2E Have');
+    const dontHaveSkillId = await makeSkill('E2E DontHave');
+    const notSureSkillId = await makeSkill('E2E NotSure');
+    profileSkillId = await makeSkill('E2E Profile');
+
+    for (const skillId of skillIds) {
+      await prisma.careerSkill.create({
+        data: {
+          careerId: catalog.publishedCareerId,
+          skillId,
+          importance: SkillImportance.REQUIRED,
+        },
+      });
+    }
+
+    await prisma.userSkill.createMany({
+      data: [
+        { userId: user.id, skillId: haveSkillId, status: UserSkillStatus.HAVE },
+        {
+          userId: user.id,
+          skillId: dontHaveSkillId,
+          status: UserSkillStatus.DONT_HAVE,
+        },
+        {
+          userId: user.id,
+          skillId: notSureSkillId,
+          status: UserSkillStatus.NOT_SURE,
+          onProfile: false,
+        },
+        {
+          userId: user.id,
+          skillId: profileSkillId,
+          status: UserSkillStatus.DONT_HAVE,
+          onProfile: true,
+        },
+      ],
+    });
+
+    const source = await prisma.source.create({
       data: {
-        careerId: catalog.publishedCareerId,
-        skillId,
-        importance: SkillImportance.REQUIRED,
+        name: 'Local salary survey',
+        url: 'https://example.com/salaries',
+        lastCheckedAt: sourceCheckedAt,
       },
     });
-    await prisma.userSkill.create({ data: { userId: user.id, skillId } });
+    sourceId = source.id;
+
     await prisma.outlookData.createMany({
       data: [
-        salary(catalog.publishedCareerId, 'NGN'),
+        { ...salary(catalog.publishedCareerId, 'NGN'), sourceId },
         salary(catalog.secondPublishedCareerId, 'USD'),
       ],
     });
@@ -95,9 +142,13 @@ describe('Career comparison (e2e)', () => {
   afterAll(async () => {
     if (prisma) {
       if (catalog) await cleanupCatalog(prisma, catalog);
+      if (sourceId)
+        await prisma.source.delete({ where: { id: sourceId } }).catch(() => {});
       if (user) await cleanupUsers(prisma, [user.id]);
-      if (skillId)
-        await prisma.skill.delete({ where: { id: skillId } }).catch(() => {});
+      if (skillIds.length)
+        await prisma.skill
+          .deleteMany({ where: { id: { in: skillIds } } })
+          .catch(() => {});
     }
     if (app) await app.close();
   });
@@ -124,25 +175,40 @@ describe('Career comparison (e2e)', () => {
     });
   });
 
-  it('adds skillMatch for a signed-in caller', async () => {
+  it('includes the source object on an outlook figure, and null when absent', async () => {
+    const res = await compare(
+      `${catalog.publishedCareerId},${catalog.secondPublishedCareerId}`,
+    ).expect(200);
+
+    expect(res.body.careers[0].salary.source).toEqual({
+      id: sourceId,
+      name: 'Local salary survey',
+      url: 'https://example.com/salaries',
+      lastCheckedAt: sourceCheckedAt.toISOString(),
+    });
+    expect(res.body.careers[1].salary.source).toBeNull();
+  });
+
+  it('matches only HAVE or on-profile skills and omits percentage', async () => {
     const res = await compare(
       `${catalog.publishedCareerId},${catalog.secondPublishedCareerId}`,
     )
       .set('Authorization', `Bearer ${user.accessToken}`)
       .expect(200);
 
-    expect(res.body.careers[0].skillMatch).toEqual({
-      matchedRequiredSkills: [{ id: skillId, name: `E2E Skill ${marker}` }],
-      requiredSkillCount: 1,
-      percentage: 100,
-      niceToHaveSkills: [],
-    });
+    const match = res.body.careers[0].skillMatch;
+    expect(match.requiredSkillCount).toBe(4);
+    expect(
+      match.matchedRequiredSkills.map(({ id }: { id: string }) => id).sort(),
+    ).toEqual([haveSkillId, profileSkillId].sort());
+    expect(match).not.toHaveProperty('percentage');
+
     expect(res.body.careers[1].skillMatch).toEqual({
       matchedRequiredSkills: [],
       requiredSkillCount: 0,
-      percentage: null,
       niceToHaveSkills: [],
     });
+    expect(JSON.stringify(res.body)).not.toMatch(/"percentage"/);
   });
 
   it('serves the anonymous comparison and sets X-Auth-Status for an invalid token', async () => {

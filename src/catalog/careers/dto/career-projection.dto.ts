@@ -1,6 +1,20 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Demand, OutlookType } from '../../../generated/prisma/client';
 
+export class OutlookSourceDto {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty({ example: 'U.S. Bureau of Labor Statistics' })
+  name: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  url: string | null;
+
+  @ApiProperty({ type: Date, nullable: true })
+  lastCheckedAt: Date | null;
+}
+
 export class OutlookItemDto {
   @ApiProperty()
   id: string;
@@ -13,6 +27,9 @@ export class OutlookItemDto {
 
   @ApiProperty({ type: String, nullable: true })
   sourceId: string | null;
+
+  @ApiProperty({ type: OutlookSourceDto, nullable: true })
+  source: OutlookSourceDto | null;
 
   @ApiProperty({ example: 'May 2024' })
   period: string;

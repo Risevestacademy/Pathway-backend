@@ -5931,9 +5931,12 @@
           "importance"
         ]
       },
-      "ComparisonSourceDto": {
+      "OutlookSourceDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string"
+          },
           "name": {
             "type": "string",
             "example": "U.S. Bureau of Labor Statistics"
@@ -5941,11 +5944,18 @@
           "url": {
             "type": "string",
             "nullable": true
+          },
+          "lastCheckedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
+          "id",
           "name",
-          "url"
+          "url",
+          "lastCheckedAt"
         ]
       },
       "ComparisonSalaryDto": {
@@ -5999,7 +6009,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/ComparisonSourceDto"
+                "$ref": "#/components/schemas/OutlookSourceDto"
               }
             ]
           }
@@ -6043,7 +6053,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/ComparisonSourceDto"
+                "$ref": "#/components/schemas/OutlookSourceDto"
               }
             ]
           }
@@ -6148,14 +6158,8 @@
             "type": "number",
             "example": 3
           },
-          "percentage": {
-            "type": "number",
-            "nullable": true,
-            "example": 67,
-            "description": "Share of required skills the user listed, 0 to 100; null when the career has no required skills"
-          },
           "niceToHaveSkills": {
-            "description": "Listed but not counted in the percentage",
+            "description": "Listed but not counted against the required skills",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/NiceToHaveSkillMatchDto"
@@ -6165,7 +6169,6 @@
         "required": [
           "matchedRequiredSkills",
           "requiredSkillCount",
-          "percentage",
           "niceToHaveSkills"
         ]
       },
@@ -6367,6 +6370,14 @@
             "description": "Banner background for the detail page",
             "nullable": true
           },
+          "typicalEducationNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "certificationsNote": {
+            "type": "string",
+            "nullable": true
+          },
           "skills": {
             "type": "array",
             "items": {
@@ -6388,6 +6399,8 @@
           "roleSummary",
           "exampleActivities",
           "imageUrl",
+          "typicalEducationNote",
+          "certificationsNote",
           "skills",
           "topicCount",
           "resourceCount"
@@ -6414,6 +6427,15 @@
           "sourceId": {
             "type": "string",
             "nullable": true
+          },
+          "source": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OutlookSourceDto"
+              }
+            ]
           },
           "period": {
             "type": "string",
@@ -6490,6 +6512,7 @@
           "type",
           "geography",
           "sourceId",
+          "source",
           "period",
           "median",
           "percentile25",

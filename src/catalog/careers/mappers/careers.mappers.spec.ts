@@ -95,13 +95,15 @@ describe('toCareerCard', () => {
 
 // ─── 2. OVERVIEW ─────────────────────────────────────────────────────
 describe('toCareerOverview', () => {
-  it('maps overview fields including skills and counts', () => {
+  it('maps overview fields including notes, skills and counts', () => {
     const row = {
       title: 'Frontend Developer',
       description: 'Builds UI.',
       roleSummary: 'What the role involves...',
       exampleActivities: ['Accessible Form UI', 'Automated DB Backup'],
       imageUrl: 'https://cdn/banner.png',
+      typicalEducationNote: 'Degree in computing, or bootcamps/self-study.',
+      certificationsNote: 'Rarely required. Portfolio matters more.',
       _count: { resources: 30 },
       pathway: { steps: [{ id: 's1' }, { id: 's2' }] },
       skills: [
@@ -121,6 +123,8 @@ describe('toCareerOverview', () => {
       roleSummary: 'What the role involves...',
       exampleActivities: ['Accessible Form UI', 'Automated DB Backup'],
       imageUrl: 'https://cdn/banner.png',
+      typicalEducationNote: 'Degree in computing, or bootcamps/self-study.',
+      certificationsNote: 'Rarely required. Portfolio matters more.',
       skills: [
         { id: 'sk1', name: 'HTML', importance: SkillImportance.REQUIRED },
         {
@@ -134,6 +138,24 @@ describe('toCareerOverview', () => {
     });
   });
 
+  it('returns null for both notes when they are not recorded', () => {
+    const row = {
+      title: 't',
+      description: 'd',
+      roleSummary: null,
+      exampleActivities: [],
+      imageUrl: null,
+      typicalEducationNote: null,
+      certificationsNote: null,
+      _count: { resources: 0 },
+      pathway: null,
+      skills: [],
+    };
+    const out = toCareerOverview(row);
+    expect(out.typicalEducationNote).toBeNull();
+    expect(out.certificationsNote).toBeNull();
+  });
+
   it('never leaks field / fieldId', () => {
     const row = {
       title: 't',
@@ -141,6 +163,8 @@ describe('toCareerOverview', () => {
       roleSummary: null,
       exampleActivities: [],
       imageUrl: null,
+      typicalEducationNote: null,
+      certificationsNote: null,
       _count: { resources: 0 },
       pathway: null,
       skills: [],
@@ -157,6 +181,8 @@ describe('toCareerOverview', () => {
       roleSummary: null,
       exampleActivities: [],
       imageUrl: null,
+      typicalEducationNote: null,
+      certificationsNote: null,
       _count: { resources: 7 },
       pathway: null,
       skills: [],
@@ -169,34 +195,45 @@ describe('toCareerOverview', () => {
 
 // ─── 3. PROJECTION ───────────────────────────────────────────────────
 describe('toCareerProjection', () => {
+  const checkedAt = new Date('2026-05-01T00:00:00.000Z');
+
+  const outlookRow = (overrides: Record<string, unknown> = {}) => ({
+    id: 'o1',
+    type: 'SALARY',
+    geography: 'United States',
+    sourceId: null,
+    source: null,
+    period: 'May 2024',
+    median: dec('92750.00'),
+    percentile25: dec('70000.00'),
+    percentile75: dec('120000.00'),
+    currency: 'USD',
+    payPeriod: 'year',
+    grossOrNet: 'gross',
+    experienceLevel: 'entry-level',
+    baseYear: null,
+    baseValue: null,
+    projectedYear: null,
+    projectedValue: null,
+    growthPercent: null,
+    demandLevel: null,
+    ...overrides,
+  });
+
   it('casts Decimal fields to strings and preserves order', () => {
     const row = {
       outlook: [
-        {
-          id: 'o1',
-          type: 'SALARY',
-          geography: 'United States',
-          sourceId: null,
-          period: 'May 2024',
-          median: dec('92750.00'),
-          percentile25: dec('70000.00'),
-          percentile75: dec('120000.00'),
-          currency: 'USD',
-          payPeriod: 'year',
-          grossOrNet: 'gross',
-          experienceLevel: 'entry-level',
-          baseYear: null,
-          baseValue: null,
-          projectedYear: null,
-          projectedValue: null,
-          growthPercent: null,
-          demandLevel: null,
-        },
-        {
+        outlookRow(),
+        outlookRow({
           id: 'o2',
           type: 'EMPLOYMENT_GROWTH',
-          geography: 'United States',
           sourceId: 'src-1',
+          source: {
+            id: 'src-1',
+            name: 'BLS',
+            url: 'https://bls.gov',
+            lastCheckedAt: checkedAt,
+          },
           period: '2023–2033',
           median: null,
           percentile25: null,
@@ -210,8 +247,7 @@ describe('toCareerProjection', () => {
           projectedYear: 225,
           projectedValue: 225,
           growthPercent: dec('8.00'),
-          demandLevel: null,
-        },
+        }),
       ],
     };
 
@@ -225,6 +261,84 @@ describe('toCareerProjection', () => {
     expect(out[1].median).toBeNull();
     expect(out[1].baseYear).toBe(208);
     expect(out[1].projectedValue).toBe(225);
+  });
+
+  it('returns a null source when sourceId is null', () => {
+    const [item] = toCareerProjection({
+      outlook: [outlookRow({ sourceId: null, source: null })],
+    });
+
+    expect(item.sourceId).toBeNull();
+    expect(item.source).toBeNull();
+  });
+
+  it('maps a recorded source with its url and check date', () => {
+    const [item] = toCareerProjection({
+      outlook: [
+        outlookRow({
+          sourceId: 'src-1',
+          source: {
+            id: 'src-1',
+            name: 'BLS',
+            url: 'https://bls.gov',
+            lastCheckedAt: checkedAt,
+          },
+        }),
+      ],
+    });
+
+    expect(item.source).toEqual({
+      id: 'src-1',
+      name: 'BLS',
+      url: 'https://bls.gov',
+      lastCheckedAt: checkedAt,
+    });
+  });
+
+  it('returns a null url for a source with no url', () => {
+    const [item] = toCareerProjection({
+      outlook: [
+        outlookRow({
+          sourceId: 'src-1',
+          source: {
+            id: 'src-1',
+            name: 'BLS',
+            url: null,
+            lastCheckedAt: checkedAt,
+          },
+        }),
+      ],
+    });
+
+    expect(item.source).toEqual({
+      id: 'src-1',
+      name: 'BLS',
+      url: null,
+      lastCheckedAt: checkedAt,
+    });
+  });
+
+  it('returns a null lastCheckedAt for a source with no check date', () => {
+    const [item] = toCareerProjection({
+      outlook: [
+        outlookRow({
+          sourceId: 'src-1',
+          source: {
+            id: 'src-1',
+            name: 'BLS',
+            url: 'https://bls.gov',
+            lastCheckedAt: null,
+          },
+        }),
+      ],
+    });
+
+    expect(item.source).toEqual({
+      id: 'src-1',
+      name: 'BLS',
+      url: 'https://bls.gov',
+      lastCheckedAt: null,
+    });
   });
 
   it('returns [] for no outlook rows', () => {
@@ -329,6 +443,8 @@ describe('toCareerRequirements', () => {
         roleSummary: 'What the role involves…',
         exampleActivities: ['Accessible Form UI'],
         imageUrl: 'https://cdn/banner.png',
+        typicalEducationNote: 'Degree or self-study.',
+        certificationsNote: null,
         _count: { resources: 2 },
         pathway: { steps: [{ id: 's1' }] },
         skills: [
@@ -343,6 +459,7 @@ describe('toCareerRequirements', () => {
             type: 'SALARY',
             geography: 'United States',
             sourceId: null,
+            source: null,
             period: 'May 2024',
             median: dec('92750.00'),
             percentile25: null,
@@ -390,6 +507,8 @@ describe('toCareerRequirements', () => {
       const out = toCareerDetail(row);
 
       expect(out.overview.title).toBe('Frontend Developer');
+      expect(out.overview.typicalEducationNote).toBe('Degree or self-study.');
+      expect(out.overview.certificationsNote).toBeNull();
       expect(out.overview.topicCount).toBe(1);
       expect(out.overview.resourceCount).toBe(2);
       expect(out.overview.skills).toEqual([
@@ -408,6 +527,8 @@ describe('toCareerRequirements', () => {
         roleSummary: null,
         exampleActivities: [],
         imageUrl: null,
+        typicalEducationNote: null,
+        certificationsNote: null,
         _count: { resources: 0 },
         pathway: null,
         skills: [],
