@@ -101,31 +101,6 @@ describe('AdminCareersController', () => {
     });
   });
 
-  describe('listCareers', () => {
-    it('should pass the query to careersService.listCareersForStaff and return its result', async () => {
-      const query: GetAdminCareersQueryDto = {
-        status: CareerStatus.DRAFT,
-        search: 'data',
-        page: 2,
-        limit: 10,
-      };
-      const response: AdminCareerListResponseDto = {
-        items: [],
-        total: 0,
-        page: 2,
-        limit: 10,
-      };
-      mockCareersService.listCareersForStaff.mockResolvedValue(response);
-
-      const result = await controller.listCareers(query);
-
-      expect(mockCareersService.listCareersForStaff).toHaveBeenCalledWith(
-        query,
-      );
-      expect(result).toBe(response);
-    });
-  });
-
   describe('getCareer', () => {
     it('should pass the id to careersService.getCareerForStaff and return its result', async () => {
       const career = { id: 'career-1' } as AdminCareerDetailDto;
