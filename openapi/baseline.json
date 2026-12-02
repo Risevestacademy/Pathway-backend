@@ -70,6 +70,376 @@
         ]
       }
     },
+    "/me/password": {
+      "patch": {
+        "operationId": "MeController_changePassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Password changed"
+          },
+          "400": {
+            "description": "Validation or mismatch"
+          },
+          "401": {
+            "description": "Missing/invalid token or wrong current password"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change the signed-in user's password",
+        "tags": [
+          "Me - Settings - Account"
+        ]
+      }
+    },
+    "/me/email/change": {
+      "post": {
+        "operationId": "MeController_requestEmailChange",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestEmailChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "If the address can be used, a verification code has been sent."
+          },
+          "401": {
+            "description": "Missing/invalid token or wrong current password"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Request an email address change",
+        "tags": [
+          "Me - Settings - Account"
+        ]
+      }
+    },
+    "/me/email/change/verify": {
+      "post": {
+        "operationId": "MeController_verifyEmailChange",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or expired code"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Verify an email address change",
+        "tags": [
+          "Me - Settings - Account"
+        ]
+      }
+    },
+    "/me/notifications": {
+      "get": {
+        "description": "Newest first. Pass the returned nextCursor as cursor to read the next page.",
+        "operationId": "MeNotificationsController_listMyNotifications",
+        "parameters": [
+          {
+            "name": "filter",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "all",
+              "type": "string",
+              "enum": [
+                "all",
+                "unread"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The nextCursor of the previous page.",
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filter or limit (VALIDATION_ERROR), or a malformed cursor (INVALID_CURSOR)"
+          },
+          "401": {
+            "description": "Access token missing or invalid"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the signed-in user's notifications",
+        "tags": [
+          "Me"
+        ]
+      }
+    },
+    "/me/notifications/unread-count": {
+      "get": {
+        "operationId": "MeNotificationsController_getUnreadCount",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationUnreadCountDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token missing or invalid"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Count the signed-in user's unread notifications",
+        "tags": [
+          "Me"
+        ]
+      }
+    },
+    "/me/notifications/read-all": {
+      "patch": {
+        "operationId": "MeNotificationsController_markAllRead",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkAllNotificationsReadDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token missing or invalid"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mark all the signed-in user's notifications read",
+        "tags": [
+          "Me"
+        ]
+      }
+    },
+    "/me/notifications/{id}/read": {
+      "patch": {
+        "description": "Marking a notification that is already read succeeds.",
+        "operationId": "MeNotificationsController_markRead",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Notification marked read."
+          },
+          "400": {
+            "description": "id is not a UUID"
+          },
+          "401": {
+            "description": "Access token missing or invalid"
+          },
+          "404": {
+            "description": "No notification with this id belongs to the caller"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mark one notification read",
+        "tags": [
+          "Me"
+        ]
+      }
+    },
+    "/me/notification-preferences": {
+      "get": {
+        "description": "Every category with both channels. A category the user has never changed returns its defaults.",
+        "operationId": "MeNotificationPreferencesController_getMyPreferences",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferencesResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Access token missing or invalid"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the signed-in user's notification preferences",
+        "tags": [
+          "Me"
+        ]
+      }
+    },
+    "/me/notification-preferences/{category}": {
+      "patch": {
+        "description": "An omitted channel is unchanged.",
+        "operationId": "MeNotificationPreferencesController_updateMyPreference",
+        "parameters": [
+          {
+            "name": "category",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "ROADMAP_UPDATES",
+                "NEW_OPENINGS",
+                "FEEDBACK_REPLIES",
+                "RESOURCE_LINK_PROBLEMS",
+                "LEARNING_REMINDERS",
+                "STREAK_NUDGES"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNotificationPreferenceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelPreferenceDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The category is unknown, or the body failed validation"
+          },
+          "401": {
+            "description": "Access token missing or invalid"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update one category of the signed-in user's preferences",
+        "tags": [
+          "Me"
+        ]
+      }
+    },
     "/auth/register": {
       "post": {
         "operationId": "AuthController_register",
@@ -684,267 +1054,6 @@
         "summary": "Accept a staff invite",
         "tags": [
           "Auth"
-        ]
-      }
-    },
-    "/me/notifications": {
-      "get": {
-        "description": "Newest first. Pass the returned nextCursor as cursor to read the next page.",
-        "operationId": "MeNotificationsController_listMyNotifications",
-        "parameters": [
-          {
-            "name": "filter",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": "all",
-              "type": "string",
-              "enum": [
-                "all",
-                "unread"
-              ]
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "description": "The nextCursor of the previous page.",
-            "schema": {
-              "maxLength": 128,
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 50,
-              "default": 20,
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationPageDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid filter or limit (VALIDATION_ERROR), or a malformed cursor (INVALID_CURSOR)"
-          },
-          "401": {
-            "description": "Access token missing or invalid"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List the signed-in user's notifications",
-        "tags": [
-          "Me"
-        ]
-      }
-    },
-    "/me/notifications/unread-count": {
-      "get": {
-        "operationId": "MeNotificationsController_getUnreadCount",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationUnreadCountDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Access token missing or invalid"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Count the signed-in user's unread notifications",
-        "tags": [
-          "Me"
-        ]
-      }
-    },
-    "/me/notifications/read-all": {
-      "patch": {
-        "operationId": "MeNotificationsController_markAllRead",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MarkAllNotificationsReadDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Access token missing or invalid"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Mark all the signed-in user's notifications read",
-        "tags": [
-          "Me"
-        ]
-      }
-    },
-    "/me/notifications/{id}/read": {
-      "patch": {
-        "description": "Marking a notification that is already read succeeds.",
-        "operationId": "MeNotificationsController_markRead",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Notification marked read."
-          },
-          "400": {
-            "description": "id is not a UUID"
-          },
-          "401": {
-            "description": "Access token missing or invalid"
-          },
-          "404": {
-            "description": "No notification with this id belongs to the caller"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Mark one notification read",
-        "tags": [
-          "Me"
-        ]
-      }
-    },
-    "/me/notification-preferences": {
-      "get": {
-        "description": "Every category with both channels. A category the user has never changed returns its defaults.",
-        "operationId": "MeNotificationPreferencesController_getMyPreferences",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationPreferencesResponseDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Access token missing or invalid"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get the signed-in user's notification preferences",
-        "tags": [
-          "Me"
-        ]
-      }
-    },
-    "/me/notification-preferences/{category}": {
-      "patch": {
-        "description": "An omitted channel is unchanged.",
-        "operationId": "MeNotificationPreferencesController_updateMyPreference",
-        "parameters": [
-          {
-            "name": "category",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "enum": [
-                "ROADMAP_UPDATES",
-                "NEW_OPENINGS",
-                "FEEDBACK_REPLIES",
-                "RESOURCE_LINK_PROBLEMS",
-                "LEARNING_REMINDERS",
-                "STREAK_NUDGES"
-              ],
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateNotificationPreferenceDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChannelPreferenceDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The category is unknown, or the body failed validation"
-          },
-          "401": {
-            "description": "Access token missing or invalid"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Update one category of the signed-in user's preferences",
-        "tags": [
-          "Me"
         ]
       }
     },
@@ -5127,6 +5236,261 @@
           "careerInterests"
         ]
       },
+      "ChangePasswordDto": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "example": "OldPassword123!",
+            "description": "The password currently on the account."
+          },
+          "newPassword": {
+            "type": "string",
+            "example": "NewPassword123!",
+            "description": "New password, 8 to 72 characters.",
+            "minLength": 8,
+            "maxLength": 72
+          },
+          "confirmPassword": {
+            "type": "string",
+            "example": "NewPassword123!",
+            "description": "Must match newPassword."
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword",
+          "confirmPassword"
+        ]
+      },
+      "RequestEmailChangeDto": {
+        "type": "object",
+        "properties": {
+          "newEmail": {
+            "type": "string",
+            "example": "new@example.com",
+            "description": "The new email address to move the account to."
+          },
+          "currentPassword": {
+            "type": "string",
+            "example": "OldPassword123!",
+            "description": "Current password, used to authorise the change."
+          }
+        },
+        "required": [
+          "newEmail",
+          "currentPassword"
+        ]
+      },
+      "VerifyEmailChangeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "123456",
+            "description": "Six-digit code sent to the new email address.",
+            "minLength": 6,
+            "maxLength": 6
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "NotificationItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "0b7a6f3e-2c1d-4e5f-8a9b-1c2d3e4f5a6b"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "FEEDBACK_REPLIED",
+              "FEEDBACK_RESOLVED"
+            ],
+            "example": "FEEDBACK_REPLIED"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "ROADMAP_UPDATES",
+              "NEW_OPENINGS",
+              "FEEDBACK_REPLIES",
+              "RESOURCE_LINK_PROBLEMS",
+              "LEARNING_REMINDERS",
+              "STREAK_NUDGES"
+            ],
+            "example": "FEEDBACK_REPLIES"
+          },
+          "title": {
+            "type": "string",
+            "example": "We replied to your feedback"
+          },
+          "body": {
+            "type": "string",
+            "example": "Our team replied to feedback you sent. Open it to read the reply."
+          },
+          "isRead": {
+            "type": "boolean",
+            "example": false
+          },
+          "readAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "targetType": {
+            "type": "string",
+            "enum": [
+              "CAREER",
+              "PATHWAY",
+              "PATHWAY_STAGE",
+              "PATHWAY_STEP",
+              "RESOURCE",
+              "TASK",
+              "OPPORTUNITY",
+              "FEEDBACK",
+              "OTHER"
+            ],
+            "nullable": true,
+            "example": "FEEDBACK"
+          },
+          "targetId": {
+            "type": "string",
+            "nullable": true,
+            "example": "5d2c8a41-7e3b-4f6a-9c0d-2b1e4f7a8c93"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2026-11-24T09:15:30.123Z"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "category",
+          "title",
+          "body",
+          "isRead",
+          "readAt",
+          "targetType",
+          "targetId",
+          "createdAt"
+        ]
+      },
+      "NotificationPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationItemDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "example": "MjAyNi0xMS0yNFQwOToxNTozMC4xMjNaXzBiN2E2ZjNlLTJjMWQtNGU1Zi04YTliLTFjMmQzZTRmNWE2Yg",
+            "description": "Pass as `cursor` to read the next page; null on the last page."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "NotificationUnreadCountDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "count"
+        ]
+      },
+      "MarkAllNotificationsReadDto": {
+        "type": "object",
+        "properties": {
+          "unreadCount": {
+            "type": "number",
+            "example": 0,
+            "description": "Always 0 after marking all read."
+          }
+        },
+        "required": [
+          "unreadCount"
+        ]
+      },
+      "ChannelPreferenceDto": {
+        "type": "object",
+        "properties": {
+          "inAppEnabled": {
+            "type": "boolean",
+            "example": true
+          },
+          "emailEnabled": {
+            "type": "boolean",
+            "example": false
+          }
+        },
+        "required": [
+          "inAppEnabled",
+          "emailEnabled"
+        ]
+      },
+      "NotificationPreferencesResponseDto": {
+        "type": "object",
+        "properties": {
+          "ROADMAP_UPDATES": {
+            "$ref": "#/components/schemas/ChannelPreferenceDto"
+          },
+          "NEW_OPENINGS": {
+            "$ref": "#/components/schemas/ChannelPreferenceDto"
+          },
+          "FEEDBACK_REPLIES": {
+            "$ref": "#/components/schemas/ChannelPreferenceDto"
+          },
+          "RESOURCE_LINK_PROBLEMS": {
+            "$ref": "#/components/schemas/ChannelPreferenceDto"
+          },
+          "LEARNING_REMINDERS": {
+            "$ref": "#/components/schemas/ChannelPreferenceDto"
+          },
+          "STREAK_NUDGES": {
+            "$ref": "#/components/schemas/ChannelPreferenceDto"
+          }
+        },
+        "required": [
+          "ROADMAP_UPDATES",
+          "NEW_OPENINGS",
+          "FEEDBACK_REPLIES",
+          "RESOURCE_LINK_PROBLEMS",
+          "LEARNING_REMINDERS",
+          "STREAK_NUDGES"
+        ]
+      },
+      "UpdateNotificationPreferenceDto": {
+        "type": "object",
+        "properties": {
+          "inAppEnabled": {
+            "type": "boolean",
+            "example": true,
+            "description": "Required when emailEnabled is omitted. Cannot be null."
+          },
+          "emailEnabled": {
+            "type": "boolean",
+            "example": false,
+            "description": "Required when inAppEnabled is omitted. Cannot be null."
+          }
+        }
+      },
       "RegisterDto": {
         "type": "object",
         "properties": {
@@ -5375,200 +5739,6 @@
         "required": [
           "token"
         ]
-      },
-      "NotificationItemDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "example": "0b7a6f3e-2c1d-4e5f-8a9b-1c2d3e4f5a6b"
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "FEEDBACK_REPLIED",
-              "FEEDBACK_RESOLVED"
-            ],
-            "example": "FEEDBACK_REPLIED"
-          },
-          "category": {
-            "type": "string",
-            "enum": [
-              "ROADMAP_UPDATES",
-              "NEW_OPENINGS",
-              "FEEDBACK_REPLIES",
-              "RESOURCE_LINK_PROBLEMS",
-              "LEARNING_REMINDERS",
-              "STREAK_NUDGES"
-            ],
-            "example": "FEEDBACK_REPLIES"
-          },
-          "title": {
-            "type": "string",
-            "example": "We replied to your feedback"
-          },
-          "body": {
-            "type": "string",
-            "example": "Our team replied to feedback you sent. Open it to read the reply."
-          },
-          "isRead": {
-            "type": "boolean",
-            "example": false
-          },
-          "readAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "example": null
-          },
-          "targetType": {
-            "type": "string",
-            "enum": [
-              "CAREER",
-              "PATHWAY",
-              "PATHWAY_STAGE",
-              "PATHWAY_STEP",
-              "RESOURCE",
-              "TASK",
-              "OPPORTUNITY",
-              "FEEDBACK",
-              "OTHER"
-            ],
-            "nullable": true,
-            "example": "FEEDBACK"
-          },
-          "targetId": {
-            "type": "string",
-            "nullable": true,
-            "example": "5d2c8a41-7e3b-4f6a-9c0d-2b1e4f7a8c93"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string",
-            "example": "2026-11-24T09:15:30.123Z"
-          }
-        },
-        "required": [
-          "id",
-          "type",
-          "category",
-          "title",
-          "body",
-          "isRead",
-          "readAt",
-          "targetType",
-          "targetId",
-          "createdAt"
-        ]
-      },
-      "NotificationPageDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/NotificationItemDto"
-            }
-          },
-          "nextCursor": {
-            "type": "string",
-            "nullable": true,
-            "example": "MjAyNi0xMS0yNFQwOToxNTozMC4xMjNaXzBiN2E2ZjNlLTJjMWQtNGU1Zi04YTliLTFjMmQzZTRmNWE2Yg",
-            "description": "Pass as `cursor` to read the next page; null on the last page."
-          }
-        },
-        "required": [
-          "items",
-          "nextCursor"
-        ]
-      },
-      "NotificationUnreadCountDto": {
-        "type": "object",
-        "properties": {
-          "count": {
-            "type": "number",
-            "example": 3
-          }
-        },
-        "required": [
-          "count"
-        ]
-      },
-      "MarkAllNotificationsReadDto": {
-        "type": "object",
-        "properties": {
-          "unreadCount": {
-            "type": "number",
-            "example": 0,
-            "description": "Always 0 after marking all read."
-          }
-        },
-        "required": [
-          "unreadCount"
-        ]
-      },
-      "ChannelPreferenceDto": {
-        "type": "object",
-        "properties": {
-          "inAppEnabled": {
-            "type": "boolean",
-            "example": true
-          },
-          "emailEnabled": {
-            "type": "boolean",
-            "example": false
-          }
-        },
-        "required": [
-          "inAppEnabled",
-          "emailEnabled"
-        ]
-      },
-      "NotificationPreferencesResponseDto": {
-        "type": "object",
-        "properties": {
-          "ROADMAP_UPDATES": {
-            "$ref": "#/components/schemas/ChannelPreferenceDto"
-          },
-          "NEW_OPENINGS": {
-            "$ref": "#/components/schemas/ChannelPreferenceDto"
-          },
-          "FEEDBACK_REPLIES": {
-            "$ref": "#/components/schemas/ChannelPreferenceDto"
-          },
-          "RESOURCE_LINK_PROBLEMS": {
-            "$ref": "#/components/schemas/ChannelPreferenceDto"
-          },
-          "LEARNING_REMINDERS": {
-            "$ref": "#/components/schemas/ChannelPreferenceDto"
-          },
-          "STREAK_NUDGES": {
-            "$ref": "#/components/schemas/ChannelPreferenceDto"
-          }
-        },
-        "required": [
-          "ROADMAP_UPDATES",
-          "NEW_OPENINGS",
-          "FEEDBACK_REPLIES",
-          "RESOURCE_LINK_PROBLEMS",
-          "LEARNING_REMINDERS",
-          "STREAK_NUDGES"
-        ]
-      },
-      "UpdateNotificationPreferenceDto": {
-        "type": "object",
-        "properties": {
-          "inAppEnabled": {
-            "type": "boolean",
-            "example": true,
-            "description": "Required when emailEnabled is omitted. Cannot be null."
-          },
-          "emailEnabled": {
-            "type": "boolean",
-            "example": false,
-            "description": "Required when inAppEnabled is omitted. Cannot be null."
-          }
-        }
       },
       "CreateStaffInviteDto": {
         "type": "object",

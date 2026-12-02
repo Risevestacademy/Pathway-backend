@@ -47,6 +47,7 @@ const publicUserSelect = {
   id: true,
   email: true,
   role: true,
+  tokenVersion: true,
   emailVerifiedAt: true,
   analyticsEnabled: true,
   createdAt: true,

@@ -241,6 +241,8 @@ model User {
   role             Role      @default(USER)
   emailVerifiedAt  DateTime?
   analyticsEnabled Boolean   @default(true)
+  deletedAt        DateTime?
+  tokenVersion     Int       @default(0)
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -276,6 +278,7 @@ model User {
   submittedFeedback       ContentFeedback[]
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
+  emailChangeOtps         EmailChangeOtp[]
 }
 
 model UserProfile {
@@ -363,6 +366,21 @@ model EmailVerificationOtp {
   attempts   Int       @default(0)
   consumedAt DateTime?
   createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model EmailChangeOtp {
+  id          String    @id @default(uuid())
+  userId      String
+  targetEmail String
+  codeHash    String
+  expiresAt   DateTime
+  attempts    Int       @default(0)
+  consumedAt  DateTime?
+  createdAt   DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -899,16 +917,16 @@ model ContentRevision {
 }
 
 model RevisionSession {
-  id          String         @id @default(uuid())
-  contextType ContentType
-  contextId   String
-  status      RevisionStatus @default(DRAFT)
-  createdById String
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
-  submittedAt DateTime?
-  publishedAt DateTime?
-  createdCareer Boolean      @default(false)
+  id            String         @id @default(uuid())
+  contextType   ContentType
+  contextId     String
+  status        RevisionStatus @default(DRAFT)
+  createdById   String
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  submittedAt   DateTime?
+  publishedAt   DateTime?
+  createdCareer Boolean        @default(false)
 
   createdBy User              @relation(fields: [createdById], references: [id])
   revisions ContentRevision[]

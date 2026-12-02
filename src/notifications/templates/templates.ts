@@ -33,6 +33,14 @@ export const NOTIFICATION_TEMPLATES = {
     file: 'feedback-resolved',
     subject: 'Your feedback was resolved',
   },
+  'email-change-otp': {
+    file: 'email-change-otp',
+    subject: 'Your Pathway email change verification code',
+  },
+  'email-change-attempt': {
+    file: 'email-change-attempt',
+    subject: 'A request was made to change your Pathway email',
+  },
 } as const satisfies Record<string, NotificationTemplateDefinition>;
 
 export type NotificationTemplateName = keyof typeof NOTIFICATION_TEMPLATES;
