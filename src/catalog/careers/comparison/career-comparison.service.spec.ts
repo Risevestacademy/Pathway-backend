@@ -8,6 +8,7 @@ import {
   Prisma,
   SkillImportance,
   TargetLevel,
+  UserSkillStatus,
 } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../prisma';
 import {
@@ -194,23 +195,42 @@ describe('CareerComparisonService', () => {
       );
 
       expect(mockPrismaService.userSkill.findMany).toHaveBeenCalledWith({
-        where: { userId: 'user-1' },
+        where: {
+          userId: 'user-1',
+          OR: [{ status: UserSkillStatus.HAVE }, { onProfile: true }],
+        },
         select: { skillId: true },
       });
       expect(result.careers.map(({ skillMatch }) => skillMatch)).toEqual([
         {
           matchedRequiredSkills: [{ id: 'skill-ts', name: 'TypeScript' }],
           requiredSkillCount: 1,
-          percentage: 100,
           niceToHaveSkills: [],
         },
         {
           matchedRequiredSkills: [],
           requiredSkillCount: 0,
-          percentage: null,
           niceToHaveSkills: [],
         },
       ]);
+    });
+
+    it('counts only skills the user has or has on their profile', async () => {
+      mockPrismaService.career.findMany.mockResolvedValue([
+        careerA,
+        careerRow({ id: 'career-b', skills: [] }),
+      ]);
+      mockPrismaService.userSkill.findMany.mockResolvedValue([]);
+
+      await service.compareCareers(['career-a', 'career-b'], 'user-1');
+
+      expect(mockPrismaService.userSkill.findMany).toHaveBeenCalledWith({
+        where: {
+          userId: 'user-1',
+          OR: [{ status: UserSkillStatus.HAVE }, { onProfile: true }],
+        },
+        select: { skillId: true },
+      });
     });
   });
 
@@ -477,7 +497,6 @@ describe('CareerComparisonService', () => {
           { id: 'sql', name: 'sql' },
         ],
         requiredSkillCount: 3,
-        percentage: 67,
         niceToHaveSkills: [
           { id: 'docker', name: 'docker', matched: true },
           { id: 'graphql', name: 'graphql', matched: false },
@@ -485,23 +504,33 @@ describe('CareerComparisonService', () => {
       });
     });
 
-    it('returns 100 when every required skill is listed', () => {
-      expect(
-        service.computeSkillMatch(career, ['ts', 'sql', 'nest']).percentage,
-      ).toBe(100);
+    it('matches every required skill when all are counted', () => {
+      const result = service.computeSkillMatch(career, ['ts', 'sql', 'nest']);
+
+      expect(result.matchedRequiredSkills.map(({ id }) => id)).toEqual([
+        'ts',
+        'sql',
+        'nest',
+      ]);
+      expect(result.requiredSkillCount).toBe(3);
     });
 
-    it('returns 0 for a user with no skills', () => {
+    it('returns no matches for a user with no counted skills', () => {
       const result = service.computeSkillMatch(career, []);
 
       expect(result.matchedRequiredSkills).toEqual([]);
-      expect(result.percentage).toBe(0);
       expect(result.niceToHaveSkills.every(({ matched }) => !matched)).toBe(
         true,
       );
     });
 
-    it('returns no percentage for a career with no required skills', () => {
+    it('omits percentage entirely', () => {
+      const result = service.computeSkillMatch(career, ['ts']);
+
+      expect(result).not.toHaveProperty('percentage');
+    });
+
+    it('handles a career with no required skills', () => {
       const result = service.computeSkillMatch(
         { skills: [skill('docker', SkillImportance.NICE_TO_HAVE)] },
         ['docker'],
@@ -510,7 +539,6 @@ describe('CareerComparisonService', () => {
       expect(result).toEqual({
         matchedRequiredSkills: [],
         requiredSkillCount: 0,
-        percentage: null,
         niceToHaveSkills: [{ id: 'docker', name: 'docker', matched: true }],
       });
     });

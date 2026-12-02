@@ -6085,14 +6085,8 @@
             "type": "number",
             "example": 3
           },
-          "percentage": {
-            "type": "number",
-            "nullable": true,
-            "example": 67,
-            "description": "Share of required skills the user listed, 0 to 100; null when the career has no required skills"
-          },
           "niceToHaveSkills": {
-            "description": "Listed but not counted in the percentage",
+            "description": "Listed but not counted against the required skills",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/NiceToHaveSkillMatchDto"
@@ -6102,7 +6096,6 @@
         "required": [
           "matchedRequiredSkills",
           "requiredSkillCount",
-          "percentage",
           "niceToHaveSkills"
         ]
       },
