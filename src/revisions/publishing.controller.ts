@@ -378,7 +378,9 @@ export class PublishingController {
   @ApiResponse({ status: 404, description: 'SESSION_NOT_FOUND' })
   @ApiResponse({
     status: 409,
-    description: 'INVALID_SESSION_STATE (not IN_REVIEW) or SESSION_STALE',
+    description:
+      'INVALID_SESSION_STATE (not IN_REVIEW), or SESSION_STALE (approve ' +
+      'only — reject and request-changes always succeed on staleness)',
   })
   @Post(':sessionId/review')
   @MinRole(Role.REVIEWER)
@@ -432,9 +434,11 @@ export class PublishingController {
   @ApiResponse({ status: 404, description: 'SESSION_NOT_FOUND' })
   @ApiResponse({
     status: 409,
-    description:
-      'INVALID_SESSION_STATE, SESSION_STALE, or PLAN_BLOCKED (returned as 400 ' +
-      'by the service; listed here for completeness — check the specific code)',
+    description: 'INVALID_SESSION_STATE, SESSION_STALE',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'PLAN_BLOCKED (a plan blocker surfaced during apply)',
   })
   @Post(':sessionId/publish')
   @HttpCode(HttpStatus.OK)
