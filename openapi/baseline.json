@@ -7012,6 +7012,10 @@
           },
           "field": {
             "$ref": "#/components/schemas/AdminCareerListFieldDto"
+          },
+          "hasMyOpenDraft": {
+            "type": "boolean",
+            "description": "True if the current user has an open DRAFT revision session for this career. Per-actor: false for anyone who isn't the session's creator. Use it to route to the resume flow."
           }
         },
         "required": [
@@ -7021,7 +7025,8 @@
           "status",
           "version",
           "updatedAt",
-          "field"
+          "field",
+          "hasMyOpenDraft"
         ]
       },
       "AdminCareerListResponseDto": {

@@ -48,6 +48,9 @@ describe('CareersService', () => {
     careerResource: {
       count: jest.fn<(args: unknown) => Promise<number>>(),
     },
+    revisionSession: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
   };
 
   const mockAnalyticsService = {
@@ -732,15 +735,28 @@ describe('CareersService', () => {
 
   describe('listCareersForStaff', () => {
     it('applies the filter, the page window and newest-updated order, and returns the total', async () => {
-      mockPrismaService.career.findMany.mockResolvedValue([{ id: 'c1' }]);
+      mockPrismaService.career.findMany.mockResolvedValue([
+        {
+          id: 'c1',
+          slug: 'c1-slug',
+          title: 'C1',
+          status: CareerStatus.DRAFT,
+          version: 1,
+          updatedAt: new Date('2026-01-01T00:00:00Z'),
+          field: { name: 'F', slug: 'f' },
+        },
+      ]);
       mockPrismaService.career.count.mockResolvedValue(41);
 
-      const result = await service.listCareersForStaff({
-        status: CareerStatus.DRAFT,
-        search: 'data',
-        page: 3,
-        limit: 10,
-      });
+      const result = await service.listCareersForStaff(
+        {
+          status: CareerStatus.DRAFT,
+          search: 'data',
+          page: 3,
+          limit: 10,
+        },
+        'user-1',
+      );
 
       const where = buildAdminCareerWhere({
         status: CareerStatus.DRAFT,
@@ -754,8 +770,28 @@ describe('CareersService', () => {
         take: 10,
       });
       expect(mockPrismaService.career.count).toHaveBeenCalledWith({ where });
+      expect(mockPrismaService.revisionSession.findMany).toHaveBeenCalledWith({
+        where: {
+          createdById: 'user-1',
+          status: RevisionStatus.DRAFT,
+          contextType: 'CAREER',
+          contextId: { in: ['c1'] },
+        },
+        select: { contextId: true },
+      });
       expect(result).toEqual({
-        items: [{ id: 'c1' }],
+        items: [
+          {
+            id: 'c1',
+            slug: 'c1-slug',
+            title: 'C1',
+            status: CareerStatus.DRAFT,
+            version: 1,
+            updatedAt: new Date('2026-01-01T00:00:00Z'),
+            field: { name: 'F', slug: 'f' },
+            hasMyOpenDraft: false,
+          },
+        ],
         total: 41,
         page: 3,
         limit: 10,
@@ -766,11 +802,69 @@ describe('CareersService', () => {
       mockPrismaService.career.findMany.mockResolvedValue([]);
       mockPrismaService.career.count.mockResolvedValue(0);
 
-      await service.listCareersForStaff({ page: 1, limit: 20 });
+      await service.listCareersForStaff({ page: 1, limit: 20 }, 'user-1');
 
       expect(mockPrismaService.career.count).toHaveBeenCalledWith({
         where: {},
       });
+      expect(mockPrismaService.revisionSession.findMany).not.toHaveBeenCalled();
+    });
+
+    it('marks hasMyOpenDraft true only for the actor’s open DRAFT sessions', async () => {
+      mockPrismaService.career.findMany.mockResolvedValue([
+        {
+          id: 'c1',
+          slug: 's1',
+          title: 'T1',
+          status: CareerStatus.DRAFT,
+          version: 1,
+          updatedAt: new Date(),
+          field: { name: 'F', slug: 'f' },
+        },
+        {
+          id: 'c2',
+          slug: 's2',
+          title: 'T2',
+          status: CareerStatus.PUBLISHED,
+          version: 1,
+          updatedAt: new Date(),
+          field: { name: 'F', slug: 'f' },
+        },
+      ]);
+      mockPrismaService.career.count.mockResolvedValue(2);
+      mockPrismaService.revisionSession.findMany.mockResolvedValue([
+        { contextId: 'c1' },
+      ]);
+
+      const result = await service.listCareersForStaff(
+        { page: 1, limit: 20 },
+        'user-1',
+      );
+
+      expect(result.items[0].hasMyOpenDraft).toBe(true);
+      expect(result.items[1].hasMyOpenDraft).toBe(false);
+    });
+
+    it('returns false when another user has the DRAFT session', async () => {
+      mockPrismaService.career.findMany.mockResolvedValue([
+        {
+          id: 'c1',
+          slug: 's1',
+          title: 'T1',
+          status: CareerStatus.DRAFT,
+          version: 1,
+          updatedAt: new Date(),
+          field: { name: 'F', slug: 'f' },
+        },
+      ]);
+      mockPrismaService.career.count.mockResolvedValue(1);
+      mockPrismaService.revisionSession.findMany.mockResolvedValue([]); // no rows for actor
+
+      const result = await service.listCareersForStaff(
+        { page: 1, limit: 20 },
+        'user-1',
+      );
+      expect(result.items[0].hasMyOpenDraft).toBe(false);
     });
   });
 

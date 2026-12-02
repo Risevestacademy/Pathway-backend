@@ -24,6 +24,14 @@ export class AdminCareerListItemDto {
   @ApiProperty() updatedAt: Date;
   @ApiProperty({ type: AdminCareerListFieldDto })
   field: AdminCareerListFieldDto;
+  @ApiProperty({
+    type: Boolean,
+    description:
+      'True if the current user has an open DRAFT revision session for this ' +
+      "career. Per-actor: false for anyone who isn't the session's creator. " +
+      'Use it to route to the resume flow.',
+  })
+  hasMyOpenDraft: boolean;
 }
 
 export class AdminCareerListResponseDto {
