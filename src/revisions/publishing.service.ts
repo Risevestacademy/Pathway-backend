@@ -57,6 +57,8 @@ const OPEN_SESSION_STATUSES: RevisionStatus[] = [
   RevisionStatus.CHANGES_REQUESTED,
 ];
 
+const NO_PATHWAY_STEPS = 'NO_PATHWAY_STEPS';
+
 /** The one status that `findOpenSession` returns. */
 const FIND_OPEN_STATUS: RevisionStatus = RevisionStatus.DRAFT;
 
@@ -957,6 +959,15 @@ export class PublishingService {
         });
       }
 
+      // After every apply, so a session that adds or removes steps is judged
+      // on the result
+      if (session.contextType === 'CAREER')
+        await this.assertPublishedCareerHasSteps(
+          tx,
+          session.contextId,
+          sessionId,
+        );
+
       // ── Session transition. Once, after all applies. ──
       const now = new Date();
       await tx.revisionSession.update({
@@ -1590,6 +1601,36 @@ export class PublishingService {
         updatedAt: r.updatedAt,
       })),
     };
+  }
+
+  // Throws inside the publish transaction, so every apply rolls back
+  private async assertPublishedCareerHasSteps(
+    tx: Prisma.TransactionClient,
+    careerId: string,
+    sessionId: string,
+  ): Promise<void> {
+    const career = await tx.career.findUnique({
+      where: { id: careerId },
+      select: {
+        status: true,
+        pathway: { select: { _count: { select: { steps: true } } } },
+      },
+    });
+    if (career?.status !== CareerStatus.PUBLISHED) return;
+
+    if ((career.pathway?._count.steps ?? 0) > 0) return;
+
+    this.logger.warn({ careerId, code: NO_PATHWAY_STEPS }, 'Publish blocked');
+    this.throwSessionFailure('PLAN_BLOCKED', sessionId, {
+      blockers: [
+        {
+          code: NO_PATHWAY_STEPS,
+          message: 'Career must have at least one pathway step',
+          section: 'steps',
+          entityId: careerId,
+        } satisfies PlanBlocker,
+      ],
+    });
   }
 
   private throwSessionFailure(

@@ -418,6 +418,10 @@ export class PublishingController {
         '`strategy.tempIdFields`. The response includes `idMap` so the ' +
         'frontend can reconcile local `new-<n>` IDs.',
       '',
+      '**Pathway steps:** after every apply, a career that ends up PUBLISHED ' +
+        'must have at least one pathway step, or publish fails with ' +
+        '`PLAN_BLOCKED` and a `NO_PATHWAY_STEPS` blocker.',
+      '',
       '**On failure:** the transaction rolls back, the session stays APPROVED, ' +
         'and the error is surfaced (`SESSION_STALE`, `PLAN_BLOCKED`, ' +
         '`INVALID_SESSION_STATE`, or `INTERNAL_SERVER_ERROR` for an unknown ' +
@@ -438,7 +442,8 @@ export class PublishingController {
   })
   @ApiResponse({
     status: 400,
-    description: 'PLAN_BLOCKED (a plan blocker surfaced during apply)',
+    description:
+      'PLAN_BLOCKED (a plan blocker surfaced during apply, or NO_PATHWAY_STEPS)',
   })
   @Post(':sessionId/publish')
   @HttpCode(HttpStatus.OK)

@@ -4635,7 +4635,7 @@
     },
     "/admin/sessions/{sessionId}/publish": {
       "post": {
-        "description": "Minimum role: PUBLISHER.\n\nApplies every revision in the session in publish order, in one transaction. Nothing changes on any failure path; the session stays APPROVED.\n\nPublish order is chosen by `isCreate` (`session.createdCareer`):\n\n- New career session → PUBLISH_ORDER_CREATE (parents before children).\n- Existing career session → PUBLISH_ORDER_UPDATE (leaves before parents).\n\n**Temp IDs** in each snapshot are rewritten before apply, driven by `strategy.tempIdFields`. The response includes `idMap` so the frontend can reconcile local `new-<n>` IDs.\n\n**On failure:** the transaction rolls back, the session stays APPROVED, and the error is surfaced (`SESSION_STALE`, `PLAN_BLOCKED`, `INVALID_SESSION_STATE`, or `INTERNAL_SERVER_ERROR` for an unknown content type in the publish order).\n\nThe publisher may be the same person as the reviewer. Approval records intent; publish is the mechanical apply.",
+        "description": "Minimum role: PUBLISHER.\n\nApplies every revision in the session in publish order, in one transaction. Nothing changes on any failure path; the session stays APPROVED.\n\nPublish order is chosen by `isCreate` (`session.createdCareer`):\n\n- New career session → PUBLISH_ORDER_CREATE (parents before children).\n- Existing career session → PUBLISH_ORDER_UPDATE (leaves before parents).\n\n**Temp IDs** in each snapshot are rewritten before apply, driven by `strategy.tempIdFields`. The response includes `idMap` so the frontend can reconcile local `new-<n>` IDs.\n\n**Pathway steps:** after every apply, a career that ends up PUBLISHED must have at least one pathway step, or publish fails with `PLAN_BLOCKED` and a `NO_PATHWAY_STEPS` blocker.\n\n**On failure:** the transaction rolls back, the session stays APPROVED, and the error is surfaced (`SESSION_STALE`, `PLAN_BLOCKED`, `INVALID_SESSION_STATE`, or `INTERNAL_SERVER_ERROR` for an unknown content type in the publish order).\n\nThe publisher may be the same person as the reviewer. Approval records intent; publish is the mechanical apply.",
         "operationId": "PublishingController_publish",
         "parameters": [
           {
@@ -4660,7 +4660,7 @@
             }
           },
           "400": {
-            "description": "PLAN_BLOCKED (a plan blocker surfaced during apply)"
+            "description": "PLAN_BLOCKED (a plan blocker surfaced during apply, or NO_PATHWAY_STEPS)"
           },
           "401": {
             "description": "Access token missing or invalid"
