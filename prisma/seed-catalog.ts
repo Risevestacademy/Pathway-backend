@@ -110,6 +110,7 @@ interface ResourceSeed {
   provider: string;
   costStatus: ResourceCostStatus;
   certificationCost: string | null;
+  certificationCurrency?: string;
   curationRationale: string;
   status: ResourceStatus;
   badgeImageUrl?: string;
@@ -645,6 +646,7 @@ const RESOURCES: ResourceSeed[] = [
     provider: 'Amazon Web Services',
     costStatus: ResourceCostStatus.PAID,
     certificationCost: '100.00',
+    certificationCurrency: 'USD',
     curationRationale:
       'A common first cloud certification, covering core services, security and pricing.',
     status: ResourceStatus.ACTIVE,
