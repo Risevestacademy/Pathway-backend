@@ -71,6 +71,7 @@ export class PathwayStepsService {
                 provider: true,
                 costStatus: true,
                 certificationCost: true,
+                certificationCurrency: true,
                 curationRationale: true,
                 lastCheckedDate: true,
                 skills: {
@@ -107,6 +108,7 @@ export class PathwayStepsService {
         provider: resource.provider,
         costStatus: resource.costStatus,
         certificationCost: resource.certificationCost?.toString() ?? null,
+        certificationCurrency: resource.certificationCurrency,
         curationRationale: resource.curationRationale,
         lastCheckedDate: resource.lastCheckedDate,
         skills: resource.skills.map(({ skill }) => skill),

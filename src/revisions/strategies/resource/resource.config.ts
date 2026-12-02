@@ -64,6 +64,13 @@ export const RESOURCE_FIELD_CONFIG: readonly FieldConfigEntry[] = [
     precision: 65,
   },
   {
+    field: 'certificationCurrency',
+    kind: 'scalar',
+    section: 'resources',
+    label: 'Certification Currency',
+    valueType: 'string',
+  },
+  {
     field: 'curationRationale',
     kind: 'scalar',
     section: 'resources',
