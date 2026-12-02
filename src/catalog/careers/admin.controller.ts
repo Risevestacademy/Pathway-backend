@@ -110,8 +110,9 @@ export class AdminCareersController {
   @Get('careers')
   async listCareers(
     @Query() query: GetAdminCareersQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
   ): Promise<AdminCareerListResponseDto> {
-    return this.careersService.listCareersForStaff(query);
+    return this.careersService.listCareersForStaff(query, user.id);
   }
 
   @ApiOperation({

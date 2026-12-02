@@ -269,6 +269,7 @@ describe('Admin careers read (e2e)', () => {
 
       expect(Object.keys(item).sort()).toEqual([
         'field',
+        'hasMyOpenDraft',
         'id',
         'slug',
         'status',

@@ -14,10 +14,10 @@ import {
   type CareerSnapshotCareer,
 } from '../content-revisions';
 import { GetCareersQueryDto } from './dto/get-careers-query.dto';
-import { CareerCardDto } from './dto/career-card.dto';
 import {
   CareerStatus,
   Prisma,
+  RevisionStatus,
   TargetLevel,
 } from '../../generated/prisma/client';
 import { DeleteCareerResponseDto } from './dto/delete-career-response.dto';
@@ -47,10 +47,6 @@ import {
   toCareerDetail,
 } from '../careers/mappers/career.mappers';
 import { randomUUID } from 'crypto';
-
-const decimalToString = (
-  value: { toString(): string } | null,
-): string | null => (value === null ? null : value.toString());
 
 const initialSnapshot = (career: CareerSnapshotCareer): CareerSnapshot => ({
   schemaVersion: CAREER_SNAPSHOT_SCHEMA_VERSION,
@@ -314,11 +310,12 @@ export class CareersService {
 
   async listCareersForStaff(
     query: GetAdminCareersQueryDto,
+    actorUserId: string,
   ): Promise<AdminCareerListResponseDto> {
     const { page, limit } = query;
     const where = buildAdminCareerWhere(query);
 
-    const [items, total] = await Promise.all([
+    const [rows, total] = await Promise.all([
       this.prisma.career.findMany({
         where,
         select: adminCareerListSelect,
@@ -329,7 +326,39 @@ export class CareersService {
       this.prisma.career.count({ where }),
     ]);
 
-    return { items, total, page, limit };
+    // Per-actor open-draft lookup, batched over the page.
+    // `contextType: 'CAREER'` is defensive: a future context type that
+    // shares id space can't leak in.
+    const careerIds = rows.map((c) => c.id);
+    const openDrafts =
+      careerIds.length === 0
+        ? []
+        : await this.prisma.revisionSession.findMany({
+            where: {
+              createdById: actorUserId,
+              status: RevisionStatus.DRAFT,
+              contextType: 'CAREER',
+              contextId: { in: careerIds },
+            },
+            select: { contextId: true },
+          });
+    const openSet = new Set(openDrafts.map((s) => s.contextId));
+
+    return {
+      items: rows.map((c) => ({
+        id: c.id,
+        slug: c.slug,
+        title: c.title,
+        status: c.status,
+        version: c.version,
+        updatedAt: c.updatedAt,
+        field: c.field,
+        hasMyOpenDraft: openSet.has(c.id),
+      })),
+      total,
+      page,
+      limit,
+    };
   }
 
   async getCareerForStaff(id: string): Promise<AdminCareerDetailDto> {
