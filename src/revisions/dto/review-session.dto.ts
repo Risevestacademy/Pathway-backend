@@ -19,7 +19,7 @@ export class ReviewSessionDto {
     type: String,
     required: false,
     maxLength: 2000,
-    example: 'Looks good, but the salary range needs a source.',
+    example: 'Looks good. Salary source is cited in the outlook section.',
   })
   @IsOptional()
   @IsString()
