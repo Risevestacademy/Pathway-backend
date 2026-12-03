@@ -5,6 +5,11 @@ import { PublishingService } from '../../publishing.service';
 import { PrismaService } from '../../../prisma';
 import { AnalyticsService } from '../../../analytics';
 import {
+  NotificationDispatcher,
+  type PendingEmail,
+  type RoadmapUpdatedInput,
+} from '../../../notifications';
+import {
   makePrismaMock,
   makeTxMock,
   type PrismaMock,
@@ -17,11 +22,21 @@ import {
   resetFakeStrategy,
 } from './strategy';
 
+type RoadmapUpdated = (
+  input: RoadmapUpdatedInput,
+  tx: unknown,
+) => Promise<PendingEmail[]>;
+type SendPendingEmails = (pending: readonly PendingEmail[]) => Promise<void>;
+
 export type PublishingTestContext = {
   service: PublishingService;
   txMock: TxMock;
   prismaMock: PrismaMock;
   analyticsMock: { capture: jest.Mock };
+  dispatcherMock: {
+    roadmapUpdated: jest.Mock<RoadmapUpdated>;
+    sendPendingEmails: jest.Mock<SendPendingEmails>;
+  };
   logSpy: jest.SpiedFunction<Logger['log']>;
   warnSpy: jest.SpiedFunction<Logger['warn']>;
   fakeCareerStrategy: typeof fakeCareerStrategy;
@@ -47,6 +62,12 @@ export const usePublishingTestContext = (): (() => PublishingTestContext) => {
     const txMock = makeTxMock();
     const prismaMock = makePrismaMock(txMock);
     const analyticsMock = { capture: jest.fn() };
+    const dispatcherMock = {
+      roadmapUpdated: jest.fn<RoadmapUpdated>().mockResolvedValue([]),
+      sendPendingEmails: jest
+        .fn<SendPendingEmails>()
+        .mockResolvedValue(undefined),
+    };
 
     resetFakeStrategy(fakeCareerStrategy);
     resetFakeStrategy(fakeResourceStrategy);
@@ -56,6 +77,7 @@ export const usePublishingTestContext = (): (() => PublishingTestContext) => {
         PublishingService,
         { provide: PrismaService, useValue: prismaMock },
         { provide: AnalyticsService, useValue: analyticsMock },
+        { provide: NotificationDispatcher, useValue: dispatcherMock },
       ],
     }).compile();
 
@@ -73,6 +95,7 @@ export const usePublishingTestContext = (): (() => PublishingTestContext) => {
       txMock,
       prismaMock,
       analyticsMock,
+      dispatcherMock,
       logSpy,
       warnSpy,
       fakeCareerStrategy,
