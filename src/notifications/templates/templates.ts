@@ -45,6 +45,10 @@ export const NOTIFICATION_TEMPLATES = {
     file: 'data-export-ready',
     subject: 'Your Pathway data export is ready',
   },
+  'roadmap-updated': {
+    file: 'roadmap-updated',
+    subject: 'A roadmap you saved was updated',
+  },
 } as const satisfies Record<string, NotificationTemplateDefinition>;
 
 export type NotificationTemplateName = keyof typeof NOTIFICATION_TEMPLATES;

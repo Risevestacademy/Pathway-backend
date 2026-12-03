@@ -30,6 +30,30 @@ export class NotificationPreferencesService {
     return mergePreferences(rows);
   }
 
+  // One category for many users in one query, defaults for users with no row
+  async getCategoryForUsers(
+    userIds: readonly string[],
+    category: NotificationCategory,
+    tx: PreferenceClient = this.prisma,
+  ): Promise<Map<string, ChannelPreference>> {
+    if (userIds.length === 0) return new Map();
+
+    const rows = await tx.notificationPreference.findMany({
+      where: { userId: { in: [...userIds] }, category },
+      select: { userId: true, inAppEnabled: true, emailEnabled: true },
+    });
+    const stored = new Map(
+      rows.map(({ userId, ...preference }) => [userId, preference]),
+    );
+
+    return new Map(
+      userIds.map((userId) => [
+        userId,
+        stored.get(userId) ?? { ...NOTIFICATION_CATEGORY_DEFAULTS[category] },
+      ]),
+    );
+  }
+
   async updateForUser(
     userId: string,
     category: NotificationCategory,

@@ -211,6 +211,7 @@ enum ReviewDecision {
 enum NotificationType {
   FEEDBACK_REPLIED
   FEEDBACK_RESOLVED
+  ROADMAP_UPDATED
 }
 
 enum NotificationCategory {
