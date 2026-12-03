@@ -509,4 +509,140 @@ describe('PublishingService › publish', () => {
       m(fakeCareerStrategy.apply).mock.invocationCallOrder[0],
     );
   });
+
+  describe('pathway step check', () => {
+    // Reads the step count live, so a test can change it inside apply
+    const publishCareer = async (opts: {
+      createdCareer: boolean;
+      status?: CareerStatus;
+      stepsBefore: number;
+      stepsAfterApply: number;
+    }) => {
+      const context = ctx();
+      const { txMock, fakeCareerStrategy } = context;
+      const session = sessionRow({
+        status: RevisionStatus.APPROVED,
+        createdCareer: opts.createdCareer,
+      });
+      lockTo(txMock, session);
+      seedRevisions(txMock, [
+        {
+          id: 'rev-1',
+          contentType: 'CAREER',
+          contentId: 'career-1',
+          baseVersion: 0,
+          snapshot: {},
+        },
+      ]);
+      txMock.contentRevisionPublishEvent.count.mockResolvedValue(0);
+      txMock.revisionSession.update.mockResolvedValue(session);
+
+      let steps = opts.stepsBefore;
+      m(fakeCareerStrategy.apply).mockImplementation(async () => {
+        steps = opts.stepsAfterApply;
+        return { createdIds: new Map<string, string>() };
+      });
+      txMock.career.findUnique.mockImplementation((async () => ({
+        status: opts.status ?? CareerStatus.PUBLISHED,
+        pathway: { _count: { steps } },
+      })) as never);
+
+      const result = await context.service
+        .publish('session-1', { id: 'actor-1', role: Role.PUBLISHER })
+        .catch((e: unknown) => e);
+      return { ...context, result };
+    };
+
+    it('blocks a new career with no steps', async () => {
+      const { result, txMock, warnSpy } = await publishCareer({
+        createdCareer: true,
+        stepsBefore: 0,
+        stepsAfterApply: 0,
+      });
+
+      expect(result).toBeInstanceOf(DomainException);
+      expect((result as DomainException).getStatus()).toBe(400);
+      expect(result).toMatchObject({
+        code: 'PLAN_BLOCKED',
+        details: {
+          blockers: [
+            {
+              code: 'NO_PATHWAY_STEPS',
+              message: 'Career must have at least one pathway step',
+              section: 'steps',
+              entityId: 'career-1',
+            },
+          ],
+        },
+      });
+      expect(txMock.revisionSession.update).not.toHaveBeenCalled();
+      expect(warnSpy).toHaveBeenCalledWith(
+        { careerId: 'career-1', code: 'NO_PATHWAY_STEPS' },
+        'Publish blocked',
+      );
+    });
+
+    it('blocks a session that removes the last step', async () => {
+      const { result, txMock } = await publishCareer({
+        createdCareer: false,
+        stepsBefore: 1,
+        stepsAfterApply: 0,
+      });
+
+      expect(result).toMatchObject({
+        code: 'PLAN_BLOCKED',
+        details: {
+          blockers: [expect.objectContaining({ code: 'NO_PATHWAY_STEPS' })],
+        },
+      });
+      expect(txMock.revisionSession.update).not.toHaveBeenCalled();
+    });
+
+    it('publishes a session that adds the first step', async () => {
+      const { result, txMock } = await publishCareer({
+        createdCareer: true,
+        stepsBefore: 0,
+        stepsAfterApply: 1,
+      });
+
+      expect(result).toMatchObject({ status: RevisionStatus.PUBLISHED });
+      expect(txMock.revisionSession.update).toHaveBeenCalled();
+    });
+
+    it('treats a career with no pathway as having no steps', async () => {
+      const { txMock } = ctx();
+      txMock.career.findUnique.mockResolvedValue({
+        status: CareerStatus.PUBLISHED,
+        pathway: null,
+      } as never);
+      lockTo(txMock, sessionRow({ status: RevisionStatus.APPROVED }));
+      seedRevisions(txMock, [
+        {
+          id: 'rev-1',
+          contentType: 'CAREER',
+          contentId: 'career-1',
+          baseVersion: 0,
+          snapshot: {},
+        },
+      ]);
+      txMock.contentRevisionPublishEvent.count.mockResolvedValue(0);
+
+      const error = await ctx()
+        .service.publish('session-1', { id: 'actor-1', role: Role.PUBLISHER })
+        .catch((e: unknown) => e);
+
+      expect(error).toMatchObject({ code: 'PLAN_BLOCKED' });
+    });
+
+    it('skips the check when the career does not end up PUBLISHED', async () => {
+      const { result } = await publishCareer({
+        createdCareer: false,
+        status: CareerStatus.RETIRED,
+        stepsBefore: 0,
+        stepsAfterApply: 0,
+      });
+
+      expect(result).toMatchObject({ status: RevisionStatus.PUBLISHED });
+    });
+  });
 });
