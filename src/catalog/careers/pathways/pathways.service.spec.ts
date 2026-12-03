@@ -83,6 +83,7 @@ describe('PathwaysService', () => {
                 certificationCost: {
                   toString: () => '0.00',
                 },
+                certificationCurrency: 'USD',
                 curationRationale: 'Official documentation.',
                 lastCheckedDate: new Date('2026-01-01'),
                 skills: [
@@ -163,6 +164,7 @@ describe('PathwaysService', () => {
                   provider: 'NestJS',
                   costStatus: ResourceCostStatus.FREE,
                   certificationCost: '0.00',
+                  certificationCurrency: 'USD',
                   curationRationale: 'Official documentation.',
                   lastCheckedDate: new Date('2026-01-01'),
                   skills: [

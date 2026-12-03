@@ -16,6 +16,7 @@ export type ResourceSnapshot = {
   provider: string;
   costStatus: ResourceCostStatus;
   certificationCost: string | null;
+  certificationCurrency: string | null;
   curationRationale: string;
   lastCheckedDate: string;
   status: ResourceStatus;
@@ -34,6 +35,7 @@ export type LiveResourceForPlan = Pick<
   | 'provider'
   | 'costStatus'
   | 'certificationCost'
+  | 'certificationCurrency'
   | 'curationRationale'
   | 'lastCheckedDate'
   | 'status'

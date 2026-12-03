@@ -612,22 +612,24 @@ model PathwayStepSkill {
 }
 
 model Resource {
-  id                String             @id @default(uuid())
-  title             String
-  description       String?
-  url               String
-  type              ResourceType
-  provider          String
-  costStatus        ResourceCostStatus @default(UNKNOWN)
-  certificationCost Decimal?
-  curationRationale String
-  lastCheckedDate   DateTime
-  status            ResourceStatus     @default(ACTIVE)
-  estimatedWeeks    Int?
-  badgeImageUrl     String?
-  outcomes          String[]           @default([])
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
+  id                    String             @id @default(uuid())
+  title                 String
+  description           String?
+  url                   String
+  type                  ResourceType
+  provider              String
+  costStatus            ResourceCostStatus @default(UNKNOWN)
+  certificationCost     Decimal?
+  // ISO 4217 code, set whenever certificationCost is
+  certificationCurrency String?
+  curationRationale     String
+  lastCheckedDate       DateTime
+  status                ResourceStatus     @default(ACTIVE)
+  estimatedWeeks        Int?
+  badgeImageUrl         String?
+  outcomes              String[]           @default([])
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
 
   pathwaySteps    PathwayStepResource[]
   skills          ResourceSkill[]

@@ -52,6 +52,8 @@ describe('Pathway resources reads (e2e)', () => {
     type?: ResourceType;
     costStatus?: ResourceCostStatus;
     status?: ResourceStatus;
+    certificationCost?: string;
+    certificationCurrency?: string;
   }) => {
     const resource = await prisma.resource.create({
       data: {
@@ -209,6 +211,51 @@ describe('Pathway resources reads (e2e)', () => {
       } finally {
         await prisma.userResourceCompletion.deleteMany({
           where: { userId: user.id },
+        });
+      }
+    });
+
+    it('returns a costed resource with its currency and a free one with neither', async () => {
+      const certificationId = await createResource({
+        title: `Certification ${marker}`,
+        type: ResourceType.CERTIFICATION,
+        costStatus: ResourceCostStatus.PAID,
+        certificationCost: '150.00',
+        certificationCurrency: 'USD',
+      });
+      await prisma.pathwayStepResource.create({
+        data: {
+          pathwayStepId: catalog.secondStepId,
+          resourceId: certificationId,
+        },
+      });
+
+      try {
+        const res = await get(`${catalog.publishedPathwayId}/resources`).expect(
+          200,
+        );
+        const [step1, step2] = res.body.stages[0].steps;
+
+        expect(step2.resources).toEqual([
+          expect.objectContaining({
+            id: certificationId,
+            certificationCost: '150',
+            certificationCurrency: 'USD',
+          }),
+        ]);
+        expect(step1.resources[0]).toMatchObject({
+          id: stepResourceId,
+          certificationCost: null,
+          certificationCurrency: null,
+        });
+      } finally {
+        await prisma.pathwayStepResource.delete({
+          where: {
+            pathwayStepId_resourceId: {
+              pathwayStepId: catalog.secondStepId,
+              resourceId: certificationId,
+            },
+          },
         });
       }
     });

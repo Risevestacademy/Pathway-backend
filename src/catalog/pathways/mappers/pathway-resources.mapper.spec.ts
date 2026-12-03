@@ -1,5 +1,6 @@
 import {
   PathwayStepStatus,
+  Prisma,
   ResourceCostStatus,
   ResourceType,
 } from '../../../generated/prisma/client';
@@ -21,6 +22,8 @@ const resource = (id: string, overrides: Partial<ResourceItemRow> = {}) => ({
   provider: 'Example',
   type: ResourceType.ARTICLE,
   costStatus: ResourceCostStatus.FREE,
+  certificationCost: null,
+  certificationCurrency: null,
   estimatedWeeks: 1,
   lastCheckedDate,
   ...overrides,
@@ -148,12 +151,38 @@ describe('toPathwayResources', () => {
         provider: 'Example',
         type: ResourceType.COURSE,
         costStatus: ResourceCostStatus.FREE,
+        certificationCost: null,
+        certificationCurrency: null,
         estimatedWeeks: 1,
         lastCheckedDate,
         isCompleted: false,
         completedAt: null,
       },
     ]);
+  });
+});
+
+describe('toPathwayResources certification cost', () => {
+  it('returns the cost as a string with its currency', () => {
+    const certification = resource('cert-1', {
+      type: ResourceType.CERTIFICATION,
+      costStatus: ResourceCostStatus.PAID,
+      certificationCost: new Prisma.Decimal('100.00'),
+      certificationCurrency: 'USD',
+    });
+
+    const [item] = toPathwayResources(
+      'pathway-1',
+      [],
+      [],
+      [certification],
+      new Map(),
+    ).optionalPaidCourses;
+
+    expect(item).toMatchObject({
+      certificationCost: '100',
+      certificationCurrency: 'USD',
+    });
   });
 });
 

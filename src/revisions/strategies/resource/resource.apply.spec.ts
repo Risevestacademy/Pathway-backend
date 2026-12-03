@@ -54,6 +54,21 @@ describe('applyResourcePlan', () => {
     expect(result.createdIds.size).toBe(0);
   });
 
+  it('applies a currency-only change', async () => {
+    const t = makeTxMock();
+
+    await applyResourcePlan(
+      asTx(t),
+      plan([update('certificationCurrency', 'GBP')]),
+      'resource-1',
+    );
+
+    expect(t.resource.update).toHaveBeenCalledWith({
+      where: { id: 'resource-1' },
+      data: { certificationCurrency: 'GBP' },
+    });
+  });
+
   it('writes nothing for an empty plan', async () => {
     const t = makeTxMock();
 

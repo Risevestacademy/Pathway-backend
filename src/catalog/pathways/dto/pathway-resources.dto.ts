@@ -24,6 +24,22 @@ export class PathwayResourceItemDto {
   @ApiProperty({ enum: ResourceCostStatus })
   costStatus: ResourceCostStatus;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '100',
+    description: 'Decimal serialized as a string',
+  })
+  certificationCost: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'USD',
+    description: 'ISO 4217 code, set whenever certificationCost is',
+  })
+  certificationCurrency: string | null;
+
   @ApiProperty({ type: Number, nullable: true, example: 2 })
   estimatedWeeks: number | null;
 

@@ -21,6 +21,8 @@ export const resourceItemSelect = {
   provider: true,
   type: true,
   costStatus: true,
+  certificationCost: true,
+  certificationCurrency: true,
   estimatedWeeks: true,
   lastCheckedDate: true,
 } satisfies Prisma.ResourceSelect;
@@ -108,6 +110,8 @@ export const toResourceItem = (
     provider: resource.provider,
     type: resource.type,
     costStatus: resource.costStatus,
+    certificationCost: resource.certificationCost?.toString() ?? null,
+    certificationCurrency: resource.certificationCurrency,
     estimatedWeeks: resource.estimatedWeeks,
     lastCheckedDate: resource.lastCheckedDate,
     isCompleted: completedAt !== null,

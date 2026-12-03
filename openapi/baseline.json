@@ -6849,6 +6849,12 @@
             "nullable": true,
             "description": "Decimal serialized as a string"
           },
+          "certificationCurrency": {
+            "type": "string",
+            "nullable": true,
+            "example": "USD",
+            "description": "ISO 4217 code, set whenever certificationCost is"
+          },
           "curationRationale": {
             "type": "string"
           },
@@ -6872,6 +6878,7 @@
           "provider",
           "costStatus",
           "certificationCost",
+          "certificationCurrency",
           "curationRationale",
           "lastCheckedDate",
           "skills"
@@ -7890,6 +7897,12 @@
             "nullable": true,
             "description": "Decimal serialized as a string"
           },
+          "certificationCurrency": {
+            "type": "string",
+            "nullable": true,
+            "example": "USD",
+            "description": "ISO 4217 code, set whenever certificationCost is"
+          },
           "curationRationale": {
             "type": "string"
           },
@@ -7913,6 +7926,7 @@
           "provider",
           "costStatus",
           "certificationCost",
+          "certificationCurrency",
           "curationRationale",
           "lastCheckedDate",
           "skills"
@@ -8620,6 +8634,18 @@
               "UNKNOWN"
             ]
           },
+          "certificationCost": {
+            "type": "string",
+            "nullable": true,
+            "example": "100",
+            "description": "Decimal serialized as a string"
+          },
+          "certificationCurrency": {
+            "type": "string",
+            "nullable": true,
+            "example": "USD",
+            "description": "ISO 4217 code, set whenever certificationCost is"
+          },
           "estimatedWeeks": {
             "type": "number",
             "nullable": true,
@@ -8646,6 +8672,8 @@
           "provider",
           "type",
           "costStatus",
+          "certificationCost",
+          "certificationCurrency",
           "estimatedWeeks",
           "lastCheckedDate",
           "isCompleted",
@@ -8831,6 +8859,18 @@
               "UNKNOWN"
             ]
           },
+          "certificationCost": {
+            "type": "string",
+            "nullable": true,
+            "example": "100",
+            "description": "Decimal serialized as a string"
+          },
+          "certificationCurrency": {
+            "type": "string",
+            "nullable": true,
+            "example": "USD",
+            "description": "ISO 4217 code, set whenever certificationCost is"
+          },
           "estimatedWeeks": {
             "type": "number",
             "nullable": true,
@@ -8889,6 +8929,8 @@
           "provider",
           "type",
           "costStatus",
+          "certificationCost",
+          "certificationCurrency",
           "estimatedWeeks",
           "lastCheckedDate",
           "isCompleted",

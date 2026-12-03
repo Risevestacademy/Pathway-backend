@@ -44,6 +44,7 @@ describe('Pathway steps (e2e)', () => {
         provider: 'NestJS',
         costStatus: 'FREE',
         certificationCost: null,
+        certificationCurrency: null,
         curationRationale: 'Official documentation.',
         lastCheckedDate: '2026-01-01T00:00:00.000Z',
         skills: [{ id: 'skill-nest', name: 'NestJS' }],
