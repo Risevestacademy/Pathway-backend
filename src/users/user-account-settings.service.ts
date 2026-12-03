@@ -13,12 +13,16 @@ import { UserResponse, UsersService } from './users.service';
 import { RequestEmailChangeDto } from './dto/request-email-change.dto';
 import { hashToken } from '../auth/utils/hashToken';
 import { VerifyEmailChangeDto } from './dto/verify-email-change.dto';
-import { randomInt } from 'crypto';
+import { randomInt, randomBytes } from 'crypto';
 import { Prisma } from '../generated/prisma/client';
+import { EnvironmentVariables } from '../config';
+import { ConfigService } from '@nestjs/config';
 
 const BCRYPT_ROUNDS = 12;
 const OTP_TTL_MINUTES = 15;
 const OTP_MAX_ATTEMPTS = 5;
+
+const DATA_EXPORT_TOKEN_BYTES = 32;
 
 const EMAIL_CHANGE_ACK =
   'If this address can be used, a verification code has been sent.';
@@ -33,6 +37,7 @@ export class UserAccountSettingsService {
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
     private readonly notifications: NotificationService,
+    private readonly config: ConfigService<EnvironmentVariables, true>,
   ) {}
 
   async changePassword(userId: string, dto: ChangePasswordDto): Promise<void> {
@@ -271,6 +276,48 @@ export class UserAccountSettingsService {
 
     const fresh = await this.users.findById(userId);
     return this.users.toUserResponse(fresh);
+  }
+
+  async requestDataExport(userId: string): Promise<void> {
+    const now = new Date();
+    const windowStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
+    await this.prisma.$transaction(async (tx) => {
+      const recent = await tx.dataExportRequest.count({
+        where: { userId, succeededAt: { gte: windowStart } },
+      });
+
+      if (
+        recent >= this.config.get('DATA_EXPORT_DAILY_LIMIT', { infer: true })
+      ) {
+        throw new DomainException(
+          HttpStatus.TOO_MANY_REQUESTS,
+          'EXPORT_LIMIT_REACHED',
+          'You can request one data export per day.',
+        );
+      }
+
+      const rawToken = randomBytes(DATA_EXPORT_TOKEN_BYTES).toString('hex');
+      const ttlMinutes = this.config.get('DATA_EXPORT_TOKEN_TTL_MINUTES', {
+        infer: true,
+      });
+
+      await tx.dataExportRequest.create({
+        data: {
+          userId,
+          export: {
+            create: {
+              userId,
+              tokenHash: hashToken(rawToken),
+              expiresAt: new Date(now.getTime() + ttlMinutes * 60 * 1000),
+              status: 'PENDING',
+            },
+          },
+        },
+      });
+    });
+
+    this.logger.log({ userId }, 'Data export requested');
   }
 
   // ---------- helpers ----------

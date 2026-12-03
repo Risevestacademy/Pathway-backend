@@ -79,4 +79,16 @@ export class MeController {
   ): Promise<UserResponse> {
     return this.settings.verifyEmailChange(user.id, dto);
   }
+
+  @ApiOperation({ summary: 'Request a copy of your data by email' })
+  @ApiResponse({ status: 202, description: 'Export queued' })
+  @ApiResponse({ status: 429, description: 'Daily limit reached' })
+  @Post('data-export')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @AuthThrottle()
+  async requestDataExport(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<void> {
+    await this.settings.requestDataExport(user.id);
+  }
 }
