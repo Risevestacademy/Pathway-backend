@@ -5740,6 +5740,211 @@
           "token"
         ]
       },
+      "NotificationItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "0b7a6f3e-2c1d-4e5f-8a9b-1c2d3e4f5a6b"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "FEEDBACK_REPLIED",
+              "FEEDBACK_RESOLVED",
+              "ROADMAP_UPDATED"
+            ],
+            "example": "FEEDBACK_REPLIED"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "ROADMAP_UPDATES",
+              "NEW_OPENINGS",
+              "FEEDBACK_REPLIES",
+              "RESOURCE_LINK_PROBLEMS",
+              "LEARNING_REMINDERS",
+              "STREAK_NUDGES"
+            ],
+            "example": "FEEDBACK_REPLIES"
+          },
+          "title": {
+            "type": "string",
+            "example": "We replied to your feedback"
+          },
+          "body": {
+            "type": "string",
+            "example": "Our team replied to feedback you sent. Open it to read the reply."
+          },
+          "isRead": {
+            "type": "boolean",
+            "example": false
+          },
+          "readAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "targetType": {
+            "type": "string",
+            "enum": [
+              "CAREER",
+              "PATHWAY",
+              "PATHWAY_STAGE",
+              "PATHWAY_STEP",
+              "RESOURCE",
+              "TASK",
+              "OPPORTUNITY",
+              "FEEDBACK",
+              "OTHER"
+            ],
+            "nullable": true,
+            "example": "FEEDBACK"
+          },
+          "targetId": {
+            "type": "string",
+            "nullable": true,
+            "example": "5d2c8a41-7e3b-4f6a-9c0d-2b1e4f7a8c93"
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true,
+            "example": {
+              "careerId": "b443c609-3b8f-4ff1-bb20-7c76825dc756"
+            },
+            "description": "Extra routing data. ROADMAP_UPDATED carries the careerId; other types have null."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2026-11-24T09:15:30.123Z"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "category",
+          "title",
+          "body",
+          "isRead",
+          "readAt",
+          "targetType",
+          "targetId",
+          "metadata",
+          "createdAt"
+        ]
+      },
+      "NotificationPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationItemDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "example": "MjAyNi0xMS0yNFQwOToxNTozMC4xMjNaXzBiN2E2ZjNlLTJjMWQtNGU1Zi04YTliLTFjMmQzZTRmNWE2Yg",
+            "description": "Pass as `cursor` to read the next page; null on the last page."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "NotificationUnreadCountDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "count"
+        ]
+      },
+      "MarkAllNotificationsReadDto": {
+        "type": "object",
+        "properties": {
+          "unreadCount": {
+            "type": "number",
+            "example": 0,
+            "description": "Always 0 after marking all read."
+          }
+        },
+        "required": [
+          "unreadCount"
+        ]
+      },
+      "ChannelPreferenceDto": {
+        "type": "object",
+        "properties": {
+          "inAppEnabled": {
+            "type": "boolean",
+            "example": true
+          },
+          "emailEnabled": {
+            "type": "boolean",
+            "example": false
+          }
+        },
+        "required": [
+          "inAppEnabled",
+          "emailEnabled"
+        ]
+      },
+      "NotificationPreferencesResponseDto": {
+        "type": "object",
+        "properties": {
+          "ROADMAP_UPDATES": {
+            "$ref": "#/components/schemas/ChannelPreferenceDto"
+          },
+          "NEW_OPENINGS": {
+            "$ref": "#/components/schemas/ChannelPreferenceDto"
+          },
+          "FEEDBACK_REPLIES": {
+            "$ref": "#/components/schemas/ChannelPreferenceDto"
+          },
+          "RESOURCE_LINK_PROBLEMS": {
+            "$ref": "#/components/schemas/ChannelPreferenceDto"
+          },
+          "LEARNING_REMINDERS": {
+            "$ref": "#/components/schemas/ChannelPreferenceDto"
+          },
+          "STREAK_NUDGES": {
+            "$ref": "#/components/schemas/ChannelPreferenceDto"
+          }
+        },
+        "required": [
+          "ROADMAP_UPDATES",
+          "NEW_OPENINGS",
+          "FEEDBACK_REPLIES",
+          "RESOURCE_LINK_PROBLEMS",
+          "LEARNING_REMINDERS",
+          "STREAK_NUDGES"
+        ]
+      },
+      "UpdateNotificationPreferenceDto": {
+        "type": "object",
+        "properties": {
+          "inAppEnabled": {
+            "type": "boolean",
+            "example": true,
+            "description": "Required when emailEnabled is omitted. Cannot be null."
+          },
+          "emailEnabled": {
+            "type": "boolean",
+            "example": false,
+            "description": "Required when inAppEnabled is omitted. Cannot be null."
+          }
+        }
+      },
       "CreateStaffInviteDto": {
         "type": "object",
         "properties": {
