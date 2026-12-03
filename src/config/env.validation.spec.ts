@@ -750,4 +750,127 @@ describe('validateEnv', () => {
       );
     });
   });
+
+  // ─── DATA_EXPORT_* ─────────────────────────────────────────────────
+
+  describe('DATA_EXPORT_*', () => {
+    it('applies defaults for all five export config values when absent', () => {
+      const config = validateEnv(validEnv);
+
+      expect(config.DATA_EXPORT_DAILY_LIMIT).toBe(1);
+      expect(config.DATA_EXPORT_TOKEN_TTL_MINUTES).toBe(1440);
+      expect(config.DATA_EXPORT_MAX_ATTEMPTS).toBe(3);
+      expect(config.DATA_EXPORT_BUILD_CRON).toBe('*/1 * * * *');
+      expect(config.DATA_EXPORT_CLEANUP_CRON).toBe('*/15 * * * *');
+    });
+
+    it('coerces the numeric export vars from strings', () => {
+      const config = validateEnv({
+        ...validEnv,
+        DATA_EXPORT_DAILY_LIMIT: '5',
+        DATA_EXPORT_TOKEN_TTL_MINUTES: '60',
+        DATA_EXPORT_MAX_ATTEMPTS: '2',
+      });
+
+      expect(config.DATA_EXPORT_DAILY_LIMIT).toBe(5);
+      expect(typeof config.DATA_EXPORT_DAILY_LIMIT).toBe('number');
+      expect(config.DATA_EXPORT_TOKEN_TTL_MINUTES).toBe(60);
+      expect(typeof config.DATA_EXPORT_TOKEN_TTL_MINUTES).toBe('number');
+      expect(config.DATA_EXPORT_MAX_ATTEMPTS).toBe(2);
+      expect(typeof config.DATA_EXPORT_MAX_ATTEMPTS).toBe('number');
+    });
+
+    it('accepts boundary max values for the numeric export vars', () => {
+      const config = validateEnv({
+        ...validEnv,
+        DATA_EXPORT_DAILY_LIMIT: '20',
+        DATA_EXPORT_TOKEN_TTL_MINUTES: '10080',
+        DATA_EXPORT_MAX_ATTEMPTS: '10',
+      });
+
+      expect(config.DATA_EXPORT_DAILY_LIMIT).toBe(20);
+      expect(config.DATA_EXPORT_TOKEN_TTL_MINUTES).toBe(10080);
+      expect(config.DATA_EXPORT_MAX_ATTEMPTS).toBe(10);
+    });
+
+    it.each([
+      ['DATA_EXPORT_DAILY_LIMIT', '0'],
+      ['DATA_EXPORT_DAILY_LIMIT', '21'],
+      ['DATA_EXPORT_DAILY_LIMIT', 'abc'],
+      ['DATA_EXPORT_DAILY_LIMIT', '1.5'],
+      ['DATA_EXPORT_DAILY_LIMIT', '-1'],
+      ['DATA_EXPORT_TOKEN_TTL_MINUTES', '0'],
+      ['DATA_EXPORT_TOKEN_TTL_MINUTES', '10081'],
+      ['DATA_EXPORT_MAX_ATTEMPTS', '0'],
+      ['DATA_EXPORT_MAX_ATTEMPTS', '11'],
+    ])('rejects %s=%s', (key, value) => {
+      expect(() => validateEnv({ ...validEnv, [key]: value })).toThrow(
+        new RegExp(key),
+      );
+    });
+
+    it.each([
+      ['DATA_EXPORT_BUILD_CRON', '*/1 * * * *'],
+      ['DATA_EXPORT_BUILD_CRON', '0 * * * *'],
+      ['DATA_EXPORT_BUILD_CRON', '0 0 * * *'],
+      ['DATA_EXPORT_BUILD_CRON', '*/15 * * * *'],
+      ['DATA_EXPORT_BUILD_CRON', '0 9-17 * * 1-5'],
+      ['DATA_EXPORT_CLEANUP_CRON', '*/1 * * * *'],
+      ['DATA_EXPORT_CLEANUP_CRON', '0 * * * *'],
+      ['DATA_EXPORT_CLEANUP_CRON', '0 0 * * *'],
+      ['DATA_EXPORT_CLEANUP_CRON', '*/15 * * * *'],
+      ['DATA_EXPORT_CLEANUP_CRON', '0 9-17 * * 1-5'],
+    ])('accepts %s=%s', (key, value) => {
+      const config = validateEnv({ ...validEnv, [key]: value });
+
+      expect((config as Record<string, unknown>)[key]).toBe(value);
+    });
+
+    it.each([
+      ['DATA_EXPORT_BUILD_CRON', 'not-a-cron'],
+      ['DATA_EXPORT_BUILD_CRON', '* * * *'],
+      ['DATA_EXPORT_BUILD_CRON', '* * * * * *'],
+      ['DATA_EXPORT_CLEANUP_CRON', 'every 15 minutes'],
+    ])('rejects %s=%s', (key, value) => {
+      expect(() => validateEnv({ ...validEnv, [key]: value })).toThrow(
+        new RegExp(key),
+      );
+    });
+
+    it('aggregates export-config errors with other invalid vars in one message', () => {
+      expect(() =>
+        validateEnv({
+          ...validEnv,
+          PORT: '0',
+          DATA_EXPORT_DAILY_LIMIT: '0',
+        }),
+      ).toThrow(
+        /PORT[\s\S]*DATA_EXPORT_DAILY_LIMIT|DATA_EXPORT_DAILY_LIMIT[\s\S]*PORT/,
+      );
+    });
+
+    it('validates an env without any DATA_EXPORT_* keys (existing validEnv still passes)', () => {
+      // validEnv itself has none of the five keys — this is the non-breaking
+      // proof for existing deployed environments.
+      expect(() => validateEnv(validEnv)).not.toThrow();
+      const config = validateEnv(validEnv);
+      expect(config.DATA_EXPORT_BUILD_CRON).toBe('*/1 * * * *');
+      expect(config.DATA_EXPORT_CLEANUP_CRON).toBe('*/15 * * * *');
+    });
+
+    it('accepts DATA_EXPORT_BUILD_CRON and DATA_EXPORT_CLEANUP_CRON omitted entirely', () => {
+      const {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        DATA_EXPORT_BUILD_CRON: _b,
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        DATA_EXPORT_CLEANUP_CRON: _c,
+        ...withoutCrons
+      } = validEnv;
+
+      expect(() => validateEnv(withoutCrons)).not.toThrow();
+      const config = validateEnv(withoutCrons);
+      expect(config.DATA_EXPORT_BUILD_CRON).toBe('*/1 * * * *');
+      expect(config.DATA_EXPORT_CLEANUP_CRON).toBe('*/15 * * * *');
+    });
+  });
 });

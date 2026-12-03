@@ -300,6 +300,44 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   CLOUDINARY_ALLOWED_HOST: string = 'res.cloudinary.com';
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  DATA_EXPORT_DAILY_LIMIT: number = 1;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(10080)
+  DATA_EXPORT_TOKEN_TTL_MINUTES: number = 1440;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(10)
+  DATA_EXPORT_MAX_ATTEMPTS: number = 3;
+
+  @IsOptional()
+  @IsString()
+  @Matches(
+    /^(\*|[0-9,\-*/]+) (\*|[0-9,\-*/]+) (\*|[0-9,\-*/]+) (\*|[0-9,\-*/]+) (\*|[0-9,\-*/]+)$/,
+    {
+      message: 'DATA_EXPORT_BUILD_CRON must be a 5-field cron expression',
+    },
+  )
+  DATA_EXPORT_BUILD_CRON: string = '*/1 * * * *';
+
+  @IsOptional()
+  @IsString()
+  @Matches(
+    /^(\*|[0-9,\-*/]+) (\*|[0-9,\-*/]+) (\*|[0-9,\-*/]+) (\*|[0-9,\-*/]+) (\*|[0-9,\-*/]+)$/,
+    {
+      message: 'DATA_EXPORT_CLEANUP_CRON must be a 5-field cron expression',
+    },
+  )
+  DATA_EXPORT_CLEANUP_CRON: string = '*/15 * * * *';
 }
 
 export function validateEnv(
