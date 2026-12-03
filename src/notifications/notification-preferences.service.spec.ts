@@ -79,6 +79,43 @@ describe('NotificationPreferencesService', () => {
     });
   });
 
+  describe('getCategoryForUsers', () => {
+    const category = NotificationCategory.ROADMAP_UPDATES;
+
+    it('reads one category for every user in one query, with defaults for users with no row', async () => {
+      mockPrismaService.notificationPreference.findMany.mockResolvedValue([
+        { userId: 'user-2', inAppEnabled: false, emailEnabled: false },
+      ]);
+
+      const preferences = await service.getCategoryForUsers(
+        ['user-1', 'user-2'],
+        category,
+      );
+
+      expect(
+        mockPrismaService.notificationPreference.findMany,
+      ).toHaveBeenCalledWith({
+        where: { userId: { in: ['user-1', 'user-2'] }, category },
+        select: { userId: true, inAppEnabled: true, emailEnabled: true },
+      });
+      expect(preferences).toEqual(
+        new Map([
+          ['user-1', NOTIFICATION_CATEGORY_DEFAULTS[category]],
+          ['user-2', { inAppEnabled: false, emailEnabled: false }],
+        ]),
+      );
+    });
+
+    it('makes no query for no users', async () => {
+      await expect(service.getCategoryForUsers([], category)).resolves.toEqual(
+        new Map(),
+      );
+      expect(
+        mockPrismaService.notificationPreference.findMany,
+      ).not.toHaveBeenCalled();
+    });
+  });
+
   describe('updateForUser', () => {
     beforeEach(() => {
       mockPrismaService.notificationPreference.upsert.mockResolvedValue({

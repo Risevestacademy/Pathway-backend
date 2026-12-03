@@ -27,10 +27,11 @@ describe('NOTIFICATION_EVENT_CATEGORY', () => {
     );
   });
 
-  it('files both feedback types under replies to your feedback', () => {
+  it('files both feedback types under replies to your feedback and roadmap updates under roadmap updates', () => {
     expect(NOTIFICATION_EVENT_CATEGORY).toEqual({
       FEEDBACK_REPLIED: NotificationCategory.FEEDBACK_REPLIES,
       FEEDBACK_RESOLVED: NotificationCategory.FEEDBACK_REPLIES,
+      ROADMAP_UPDATED: NotificationCategory.ROADMAP_UPDATES,
     });
   });
 });
@@ -42,6 +43,14 @@ describe('NotificationDispatcher', () => {
     getForUser:
       jest.fn<
         (userId: string, tx?: unknown) => Promise<NotificationPreferenceMap>
+      >(),
+    getCategoryForUsers:
+      jest.fn<
+        (
+          userIds: readonly string[],
+          category: NotificationCategory,
+          tx?: unknown,
+        ) => Promise<Map<string, ChannelPreference>>
       >(),
   };
   const mockNotificationService = {
@@ -57,7 +66,10 @@ describe('NotificationDispatcher', () => {
     createMany: jest.fn<(rows: unknown, tx: unknown) => Promise<number>>(),
   };
   const tx = {
-    user: { findUnique: jest.fn<(args: unknown) => Promise<unknown>>() },
+    user: {
+      findUnique: jest.fn<(args: unknown) => Promise<unknown>>(),
+      findMany: jest.fn<(args: unknown) => Promise<unknown>>(),
+    },
   };
   const txClient = tx as unknown as Prisma.TransactionClient;
 
@@ -256,6 +268,103 @@ describe('NotificationDispatcher', () => {
       await dispatcher.feedbackResolved(input, txClient);
 
       expect(mockNotificationService.send).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('roadmapUpdated', () => {
+    const roadmapInput = {
+      careerId: 'career-1',
+      careerTitle: 'Frontend Engineer',
+      pathwayId: 'pathway-1',
+      recipientUserIds: ['user-1', 'user-2', 'user-3'],
+    };
+    const on = { inAppEnabled: true, emailEnabled: true };
+
+    const withRoadmapPreferences = (
+      preferences: Record<string, ChannelPreference>,
+    ) =>
+      mockPreferences.getCategoryForUsers.mockResolvedValue(
+        new Map(Object.entries(preferences)),
+      );
+
+    beforeEach(() => {
+      withRoadmapPreferences({ 'user-1': on, 'user-2': on, 'user-3': on });
+      tx.user.findMany.mockResolvedValue([
+        { id: 'user-1', email: 'one@example.com' },
+      ]);
+    });
+
+    it('reads every recipient in one preference query through the transaction', async () => {
+      await dispatcher.roadmapUpdated(roadmapInput, txClient);
+
+      expect(mockPreferences.getCategoryForUsers).toHaveBeenCalledWith(
+        roadmapInput.recipientUserIds,
+        NotificationCategory.ROADMAP_UPDATES,
+        txClient,
+      );
+      expect(mockPreferences.getForUser).not.toHaveBeenCalled();
+    });
+
+    it('writes one row per recipient targeting the pathway, with the career in metadata', async () => {
+      await dispatcher.roadmapUpdated(roadmapInput, txClient);
+
+      const [rows] = mockUserNotifications.createMany.mock.calls[0];
+      expect(rows).toHaveLength(3);
+      expect((rows as unknown[])[0]).toEqual({
+        userId: 'user-1',
+        type: NotificationType.ROADMAP_UPDATED,
+        category: NotificationCategory.ROADMAP_UPDATES,
+        title: 'Frontend Engineer roadmap updated',
+        body: 'We updated this roadmap. Your progress is saved.',
+        targetType: NotificationTargetType.PATHWAY,
+        targetId: 'pathway-1',
+        metadata: { careerId: 'career-1' },
+      });
+    });
+
+    it('skips a user who turned the category off, in app and by email', async () => {
+      withRoadmapPreferences({
+        'user-1': on,
+        'user-2': { inAppEnabled: false, emailEnabled: false },
+        'user-3': { inAppEnabled: true, emailEnabled: false },
+      });
+
+      await dispatcher.roadmapUpdated(roadmapInput, txClient);
+
+      const [rows] = mockUserNotifications.createMany.mock.calls[0];
+      expect((rows as { userId: string }[]).map((r) => r.userId)).toEqual([
+        'user-1',
+        'user-3',
+      ]);
+      expect(tx.user.findMany).toHaveBeenCalledWith({
+        where: { id: { in: ['user-1'] } },
+        select: { id: true, email: true },
+      });
+    });
+
+    it('returns a pending email per email-enabled recipient', async () => {
+      const pending = await dispatcher.roadmapUpdated(roadmapInput, txClient);
+
+      expect(pending).toEqual([
+        {
+          userId: 'user-1',
+          type: NotificationType.ROADMAP_UPDATED,
+          to: 'one@example.com',
+          template: 'roadmap-updated',
+          data: { careerTitle: 'Frontend Engineer' },
+        },
+      ]);
+    });
+
+    it('reads no emails when nobody has email on', async () => {
+      withRoadmapPreferences({
+        'user-1': { inAppEnabled: true, emailEnabled: false },
+      });
+
+      const pending = await dispatcher.roadmapUpdated(roadmapInput, txClient);
+
+      expect(pending).toEqual([]);
+      expect(tx.user.findMany).not.toHaveBeenCalled();
     });
   });
 
