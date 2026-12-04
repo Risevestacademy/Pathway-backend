@@ -15,8 +15,6 @@ import { hashToken } from '../auth/utils/hashToken';
 import { VerifyEmailChangeDto } from './dto/verify-email-change.dto';
 import { randomInt } from 'crypto';
 import { Prisma } from '../generated/prisma/client';
-import { EnvironmentVariables } from '../config';
-import { ConfigService } from '@nestjs/config';
 
 const BCRYPT_ROUNDS = 12;
 const OTP_TTL_MINUTES = 15;
@@ -35,7 +33,6 @@ export class UserAccountSettingsService {
     private readonly prisma: PrismaService,
     private readonly users: UsersService,
     private readonly notifications: NotificationService,
-    private readonly config: ConfigService<EnvironmentVariables, true>,
   ) {}
 
   async changePassword(userId: string, dto: ChangePasswordDto): Promise<void> {
