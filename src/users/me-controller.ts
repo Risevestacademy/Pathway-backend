@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   HttpCode,
   HttpStatus,
   Patch,
@@ -24,6 +25,7 @@ import { UserResponseDto } from './dto/user-response.dto';
 import { VerifyEmailChangeDto } from './dto/verify-email-change.dto';
 import { UserResponse } from './users.service';
 import { DataExportsService } from './data-exports.service';
+import { DeleteAccountDto } from './dto/delete-account.dto';
 
 @ApiTags('Me - Settings - Account')
 @ApiBearerAuth()
@@ -94,5 +96,29 @@ export class MeController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<void> {
     await this.exports.requestDataExport(user.id);
+  }
+
+  @ApiOperation({ summary: 'Delete the signed-in account' })
+  @ApiResponse({ status: 204, description: 'Account deleted' })
+  @ApiResponse({
+    status: 400,
+    description: 'Validation error, or Google-only account (PASSWORD_NOT_SET)',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Missing/invalid token or wrong current password',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Staff accounts cannot delete themselves',
+  })
+  @Delete('account')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @AuthThrottle()
+  async deleteAccount(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: DeleteAccountDto,
+  ): Promise<void> {
+    await this.settings.deleteAccount(user.id, dto);
   }
 }

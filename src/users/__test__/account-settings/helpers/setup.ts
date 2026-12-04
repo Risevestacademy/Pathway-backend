@@ -1,4 +1,5 @@
-import { beforeEach, afterEach, jest } from '@jest/globals';
+import { jest } from '@jest/globals';
+import { beforeEach, afterEach } from '@jest/globals';
 import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { UserAccountSettingsService } from '../../../user-account-settings.service';
@@ -43,6 +44,9 @@ export const useAccountSettingsTestContext =
       txMock.refreshToken.updateMany.mockResolvedValue({ count: 0 });
       txMock.emailChangeOtp.updateMany.mockResolvedValue({ count: 1 });
       txMock.emailChangeOtp.create.mockResolvedValue({});
+      txMock.assessment.findMany.mockResolvedValue([]); // keep if you want explicit empty
+      txMock.assessment.deleteMany.mockResolvedValue({ count: 0 }); // optional
+      txMock.assessmentResponse.deleteMany.mockResolvedValue({ count: 0 }); // optional
 
       const usersMock = {
         findById: jest.fn<() => Promise<unknown>>(),
