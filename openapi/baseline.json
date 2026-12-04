@@ -5308,7 +5308,8 @@
             "type": "string",
             "enum": [
               "FEEDBACK_REPLIED",
-              "FEEDBACK_RESOLVED"
+              "FEEDBACK_RESOLVED",
+              "ROADMAP_UPDATED"
             ],
             "example": "FEEDBACK_REPLIED"
           },
@@ -5363,6 +5364,15 @@
             "nullable": true,
             "example": "5d2c8a41-7e3b-4f6a-9c0d-2b1e4f7a8c93"
           },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true,
+            "example": {
+              "careerId": "b443c609-3b8f-4ff1-bb20-7c76825dc756"
+            },
+            "description": "Extra routing data. ROADMAP_UPDATED carries the careerId; other types have null."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string",
@@ -5379,6 +5389,7 @@
           "readAt",
           "targetType",
           "targetId",
+          "metadata",
           "createdAt"
         ]
       },
