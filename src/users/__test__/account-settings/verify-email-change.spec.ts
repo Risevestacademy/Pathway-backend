@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import { HttpStatus } from '@nestjs/common';
 import { Prisma } from '../../../generated/prisma/client';
 import { DomainException } from '../../../common';
-import { useAccountSettingsTestContext } from '../helpers/setup';
+import { useAccountSettingsTestContext } from './helpers/setup';
 import { hashToken } from '../../../auth/utils/hashToken';
 
 describe('UserAccountSettingsService › verifyEmailChange', () => {
@@ -22,8 +22,6 @@ describe('UserAccountSettingsService › verifyEmailChange', () => {
     consumedAt: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
   };
-
-  const HASH_OF_CODE = 'hashed-code';
 
   /**
    * The service calls `hashToken(dto.code)`. We can't reach into the imported

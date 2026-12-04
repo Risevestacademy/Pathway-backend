@@ -300,6 +300,48 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   CLOUDINARY_ALLOWED_HOST: string = 'res.cloudinary.com';
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  DATA_EXPORT_DAILY_LIMIT: number = 1;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(10080)
+  DATA_EXPORT_TOKEN_TTL_MINUTES: number = 10080;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(10)
+  DATA_EXPORT_MAX_ATTEMPTS: number = 3;
+
+  @IsOptional()
+  @IsString()
+  @Matches(
+    /^(\*|[0-9,\-*/]+) (\*|[0-9,\-*/]+) (\*|[0-9,\-*/]+) (\*|[0-9,\-*/]+) (\*|[0-9,\-*/]+)$/,
+    {
+      message: 'DATA_EXPORT_BUILD_CRON must be a 5-field cron expression',
+    },
+  )
+  DATA_EXPORT_BUILD_CRON: string = '*/5 * * * *';
+
+  @IsOptional()
+  @IsString()
+  @Matches(
+    /^(\*|[0-9,\-*/]+) (\*|[0-9,\-*/]+) (\*|[0-9,\-*/]+) (\*|[0-9,\-*/]+) (\*|[0-9,\-*/]+)$/,
+    {
+      message: 'DATA_EXPORT_CLEANUP_CRON must be a 5-field cron expression',
+    },
+  )
+  DATA_EXPORT_CLEANUP_CRON: string = '0 * * * *';
+
+  @IsUrl(FRONTEND_URL_OPTIONS)
+  DATA_EXPORT_DOWNLOAD_URL: string =
+    'http://localhost:5173/api/v1/data-exports/download';
 }
 
 export function validateEnv(

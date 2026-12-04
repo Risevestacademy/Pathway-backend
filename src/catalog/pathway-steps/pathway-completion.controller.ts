@@ -6,7 +6,13 @@ import {
   Put,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import {
   type AuthenticatedUser,
   CurrentUser,
@@ -23,6 +29,7 @@ import { TaskCompletionResponseDto } from './dto/task-completion-response.dto';
 import { ChecklistItemResponseDto } from './dto/checklist-item-response.dto';
 
 @ApiTags('Pathways')
+@ApiBearerAuth()
 @Controller('pathways')
 @UseGuards(JwtAuthGuard)
 export class PathwayCompletionController {

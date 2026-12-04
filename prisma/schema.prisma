@@ -234,6 +234,13 @@ enum NotificationTargetType {
   OTHER
 }
 
+enum DataExportStatus {
+  PENDING
+  BUILDING
+  SENT
+  FAILED
+}
+
 model User {
   id               String    @id @default(uuid())
   email            String    @unique
@@ -279,6 +286,8 @@ model User {
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
   emailChangeOtps         EmailChangeOtp[]
+    dataExportRequests DataExportRequest[]
+  dataExports        DataExport[]
 }
 
 model UserProfile {
@@ -1180,4 +1189,35 @@ model QuizAttempt {
 
   @@index([userId])
   @@index([userId, stageQuizId, submittedAt])
+}
+
+model DataExportRequest {
+  id          String    @id @default(uuid())
+  userId      String
+  requestedAt DateTime  @default(now())
+  succeededAt DateTime?
+
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  export DataExport?
+
+  @@index([userId, succeededAt])
+}
+
+model DataExport {
+  id         String           @id @default(uuid())
+  requestId  String           @unique
+  userId     String
+  tokenHash  String?          @unique
+  expiresAt  DateTime?
+  status     DataExportStatus @default(PENDING)
+  file       Bytes?
+  attempts   Int              @default(0)
+  usedAt     DateTime?
+  createdAt  DateTime         @default(now())
+
+  request DataExportRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([expiresAt])
 }

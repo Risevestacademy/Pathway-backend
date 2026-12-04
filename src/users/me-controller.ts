@@ -23,13 +23,17 @@ import { RequestEmailChangeDto } from './dto/request-email-change.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { VerifyEmailChangeDto } from './dto/verify-email-change.dto';
 import { UserResponse } from './users.service';
+import { DataExportsService } from './data-exports.service';
 
 @ApiTags('Me - Settings - Account')
 @ApiBearerAuth()
 @Controller('me')
 @UseGuards(JwtAuthGuard)
 export class MeController {
-  constructor(private readonly settings: UserAccountSettingsService) {}
+  constructor(
+    private readonly settings: UserAccountSettingsService,
+    private readonly exports: DataExportsService,
+  ) {}
 
   @ApiOperation({ summary: "Change the signed-in user's password" })
   @ApiNoContentResponse({ description: 'Password changed' })
@@ -78,5 +82,17 @@ export class MeController {
     @Body() dto: VerifyEmailChangeDto,
   ): Promise<UserResponse> {
     return this.settings.verifyEmailChange(user.id, dto);
+  }
+
+  @ApiOperation({ summary: 'Request a copy of your data by email' })
+  @ApiResponse({ status: 202, description: 'Export queued' })
+  @ApiResponse({ status: 429, description: 'Daily limit reached' })
+  @Post('data-export')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @AuthThrottle()
+  async requestDataExport(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<void> {
+    await this.exports.requestDataExport(user.id);
   }
 }

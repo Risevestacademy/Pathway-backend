@@ -1,10 +1,10 @@
 import { beforeEach, afterEach, jest } from '@jest/globals';
 import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { UserAccountSettingsService } from '../../user-account-settings.service';
-import { PrismaService } from '../../../prisma';
-import { UsersService } from '../../users.service';
-import { NotificationService } from '../../../notifications';
+import { UserAccountSettingsService } from '../../../user-account-settings.service';
+import { PrismaService } from '../../../../prisma';
+import { UsersService } from '../../../users.service';
+import { NotificationService } from '../../../../notifications';
 import {
   makePrismaMock,
   makeTxMock,

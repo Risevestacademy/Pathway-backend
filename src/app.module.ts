@@ -25,6 +25,8 @@ import { OpportunitiesModule } from './opportunities';
 import { CloudinaryModule } from './cloudinary/cloudinary.module';
 import { DashboardModule } from './dashboard';
 import { RevisionsModule } from './revisions/revisions.module';
+import { SchedulerModule } from './scheduler/scheduler.module';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
@@ -55,6 +57,8 @@ import { RevisionsModule } from './revisions/revisions.module';
     CloudinaryModule,
     DashboardModule,
     RevisionsModule,
+    ScheduleModule.forRoot(),
+    SchedulerModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
