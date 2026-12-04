@@ -66,6 +66,10 @@ export const OPPORTUNITY_LIST_SELECT = {
   verification: true,
   deadline: true,
   deadlineUnknown: true,
+  careers: {
+    select: { career: { select: { id: true, title: true } } },
+    orderBy: { career: { title: 'asc' } },
+  },
 } satisfies Prisma.OpportunitySelect;
 
 export type OpportunityListRow = Prisma.OpportunityGetPayload<{
@@ -116,6 +120,7 @@ export const toOpportunityListItem = (
   status: deriveStatus(row, now),
   deadline: row.deadline,
   summary: toSummary(row.description),
+  careers: row.careers.map(({ career }) => career),
 });
 
 export const toOpportunityListItemWithSave = (

@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { OpportunityType } from '../../generated/prisma/client';
 import type { OpportunityStatus } from '../opportunities.rules';
+import { OpportunityCareerDto } from './opportunity-detail.dto';
 
 export const OPPORTUNITY_STATUSES: OpportunityStatus[] = [
   'OPEN',
@@ -46,6 +47,13 @@ export class OpportunityListItemDto {
       'The description, cut to 160 characters at a word boundary with "…".',
   })
   summary: string;
+
+  @ApiProperty({
+    type: [OpportunityCareerDto],
+    description:
+      'The careers the listing is linked to, by title, for the directory card tags. Same shape as the detail response.',
+  })
+  careers: OpportunityCareerDto[];
 }
 
 export class SavedOpportunityListItemDto extends OpportunityListItemDto {
