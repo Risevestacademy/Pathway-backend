@@ -14,7 +14,8 @@ import { RequestEmailChangeDto } from './dto/request-email-change.dto';
 import { hashToken } from '../auth/utils/hashToken';
 import { VerifyEmailChangeDto } from './dto/verify-email-change.dto';
 import { randomInt } from 'crypto';
-import { Prisma } from '../generated/prisma/client';
+import { Prisma, Role } from '../generated/prisma/client';
+import { DeleteAccountDto } from './dto/delete-account.dto';
 
 const BCRYPT_ROUNDS = 12;
 const OTP_TTL_MINUTES = 15;
@@ -58,26 +59,12 @@ export class UserAccountSettingsService {
       );
     }
 
-    if (user.passwordHash === null) {
-      throw new DomainException(
-        HttpStatus.BAD_REQUEST,
-        'PASSWORD_NOT_SET',
-        'This account has no password. Use the password reset flow to set one.',
-      );
-    }
-
-    const ok = await bcrypt.compare(dto.currentPassword, user.passwordHash);
-    if (!ok) {
-      this.logger.warn(
-        { userId, reason: 'BAD_CURRENT_PASSWORD' },
-        'Password change failed',
-      );
-      throw new DomainException(
-        HttpStatus.UNAUTHORIZED,
-        'INVALID_CURRENT_PASSWORD',
-        'Current password is incorrect',
-      );
-    }
+    await this.assertPassword(
+      user.id,
+      user.passwordHash,
+      dto.currentPassword,
+      'Password change',
+    );
 
     const passwordHash = await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS);
 
@@ -114,26 +101,12 @@ export class UserAccountSettingsService {
       );
     }
 
-    if (user.passwordHash === null) {
-      throw new DomainException(
-        HttpStatus.BAD_REQUEST,
-        'PASSWORD_NOT_SET',
-        'This account has no password. Use the password reset flow to set one.',
-      );
-    }
-
-    const ok = await bcrypt.compare(dto.currentPassword, user.passwordHash);
-    if (!ok) {
-      this.logger.warn(
-        { userId, reason: 'BAD_CURRENT_PASSWORD' },
-        'Email change request failed',
-      );
-      throw new DomainException(
-        HttpStatus.UNAUTHORIZED,
-        'INVALID_CURRENT_PASSWORD',
-        'Current password is incorrect',
-      );
-    }
+    await this.assertPassword(
+      user.id,
+      user.passwordHash,
+      dto.currentPassword,
+      'Email change request',
+    );
 
     const newEmail = dto.newEmail.trim().toLocaleLowerCase();
 
@@ -273,7 +246,138 @@ export class UserAccountSettingsService {
     return this.users.toUserResponse(fresh);
   }
 
+  async deleteAccount(userId: string, dto: DeleteAccountDto): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        passwordHash: true,
+        deletedAt: true,
+      },
+    });
+
+    if (!user || user.deletedAt !== null) {
+      throw new DomainException(
+        HttpStatus.UNAUTHORIZED,
+        'SESSION_INVALID',
+        'Session is no longer valid. Please sign in again.',
+      );
+    }
+
+    if (user.role !== Role.USER) {
+      throw new DomainException(
+        HttpStatus.FORBIDDEN,
+        'STAFF_CANNOT_DELETE',
+        'Staff accounts cannot be deleted through this endpoint.',
+      );
+    }
+
+    await this.assertPassword(
+      user.id,
+      user.passwordHash,
+      dto.currentPassword,
+      'Account deletion',
+    );
+
+    const realEmail = user.email;
+    const now = new Date();
+
+    // Fire-and-forget, before the transaction replaces the email. If the send
+    // fails, deletion still proceeds
+    void this.sendAccountDeletedEmail(userId, realEmail);
+
+    await this.prisma.$transaction(
+      async (tx) => {
+        // ---- Personal data owned by the user, deleted outright ----
+        await tx.userProfile.deleteMany({ where: { userId } });
+        await tx.authIdentity.deleteMany({ where: { userId } });
+        await tx.refreshToken.deleteMany({ where: { userId } });
+        await tx.passwordResetToken.deleteMany({ where: { userId } });
+        await tx.passwordResetOtp.deleteMany({ where: { userId } });
+        await tx.emailVerificationOtp.deleteMany({ where: { userId } });
+        await tx.emailChangeOtp.deleteMany({ where: { userId } });
+        await tx.userSkill.deleteMany({ where: { userId } }); // cascades userSkillProgress
+        await tx.userPathway.deleteMany({ where: { userId } });
+        await tx.userPathwayStep.deleteMany({ where: { userId } });
+        await tx.userTask.deleteMany({ where: { userId } });
+        await tx.userTaskChecklistItem.deleteMany({ where: { userId } });
+        await tx.userResourceCompletion.deleteMany({ where: { userId } });
+        await tx.activityLedger.deleteMany({ where: { userId } });
+        await tx.userBadge.deleteMany({ where: { userId } });
+        await tx.userCareer.deleteMany({ where: { userId } });
+        await tx.userSavedOpportunity.deleteMany({ where: { userId } });
+        await tx.notification.deleteMany({ where: { userId } });
+        await tx.notificationPreference.deleteMany({ where: { userId } });
+        await tx.quizAttempt.deleteMany({ where: { userId } });
+        await tx.dataExport.deleteMany({ where: { userId } });
+        await tx.dataExportRequest.deleteMany({ where: { userId } });
+
+        // Assessments own their responses; delete responses first, then assessments.
+        const assessments = await tx.assessment.findMany({
+          where: { userId },
+          select: { id: true },
+        });
+        if (assessments.length > 0) {
+          await tx.assessmentResponse.deleteMany({
+            where: { assessmentId: { in: assessments.map((a) => a.id) } },
+          });
+        }
+        await tx.assessment.deleteMany({ where: { userId } });
+
+        // ---- Staff-side references — nulled, never deleted ----
+        await tx.contentFeedback.updateMany({
+          where: { submittedById: userId },
+          data: { submittedById: null, userEmail: null },
+        });
+        await tx.source.updateMany({
+          where: { verifiedById: userId },
+          data: { verifiedById: null },
+        });
+        await tx.career.updateMany({
+          where: { publishedById: userId },
+          data: { publishedById: null },
+        });
+        await tx.career.updateMany({
+          where: { reviewedById: userId },
+          data: { reviewedById: null },
+        });
+
+        // ---- Placeholder row: the User survives, stripped of identity ----
+        await tx.user.update({
+          where: { id: userId },
+          data: {
+            email: `deleted-${userId}@deleted.invalid`,
+            passwordHash: null,
+            deletedAt: now,
+            tokenVersion: { increment: 1 },
+            analyticsEnabled: false,
+          },
+        });
+      },
+      { timeout: 15_000 },
+    );
+
+    this.logger.log({ userId }, 'Account deleted');
+  }
+
   // ---------- helpers ----------
+
+  private async sendAccountDeletedEmail(
+    userId: string,
+    email: string,
+  ): Promise<void> {
+    try {
+      await this.notifications.send(email, 'account-deleted', {});
+    } catch {
+      // Never log the email. Never block deletion on a courtesy email.
+      this.logger.warn(
+        { userId, reason: 'SEND_ERROR' },
+        'Account deletion email failed',
+      );
+    }
+  }
 
   private generateOtp(): string {
     return randomInt(0, 1_000_000).toString().padStart(6, '0');
@@ -309,5 +413,33 @@ export class UserAccountSettingsService {
 
   private describeSendError(error: unknown): string {
     return error instanceof Error ? error.message : 'unknown';
+  }
+
+  private async assertPassword(
+    userId: string,
+    passwordHash: string | null,
+    currentPassword: string,
+    context: string,
+  ): Promise<void> {
+    if (passwordHash === null) {
+      throw new DomainException(
+        HttpStatus.BAD_REQUEST,
+        'PASSWORD_NOT_SET',
+        'This account has no password. Use the password reset flow to set one.',
+      );
+    }
+
+    const ok = await bcrypt.compare(currentPassword, passwordHash);
+    if (!ok) {
+      this.logger.warn(
+        { userId, reason: 'BAD_CURRENT_PASSWORD' },
+        `${context} failed`,
+      );
+      throw new DomainException(
+        HttpStatus.UNAUTHORIZED,
+        'INVALID_CURRENT_PASSWORD',
+        'Current password is incorrect',
+      );
+    }
   }
 }
