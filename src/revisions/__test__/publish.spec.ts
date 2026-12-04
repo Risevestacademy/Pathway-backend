@@ -3,9 +3,11 @@ import { DomainException } from '../../common';
 import {
   CareerStatus,
   ContentType,
+  NotificationType,
   RevisionStatus,
   Role,
 } from '../../generated/prisma/client';
+import type { PlanOperation } from '../envelope/strategy.types';
 import { m } from './helpers/strategy';
 import { sessionRow } from './helpers/mocks';
 import { usePublishingTestContext } from './helpers/setup';
@@ -643,6 +645,178 @@ describe('PublishingService › publish', () => {
       });
 
       expect(result).toMatchObject({ status: RevisionStatus.PUBLISHED });
+    });
+  });
+
+  describe('roadmap update notification', () => {
+    const stepTitleEdit = {
+      kind: 'update' as const,
+      section: 'steps' as const,
+      entityId: 'step-1',
+      field: 'title',
+      before: 'Old',
+      after: 'New',
+    };
+    const resourceLink = {
+      kind: 'link' as const,
+      section: 'stepResources' as const,
+      entityId: 'resource-1',
+    };
+    const pendingEmail = {
+      userId: 'user-1',
+      type: NotificationType.ROADMAP_UPDATED,
+      to: 'one@example.com',
+      template: 'roadmap-updated' as const,
+      data: { careerTitle: 'Frontend Engineer' },
+    };
+
+    const publishWith = async (opts: {
+      careerOps: PlanOperation[];
+      resourceOps?: PlanOperation[];
+      status?: CareerStatus;
+    }) => {
+      const context = ctx();
+      const { txMock, fakeCareerStrategy, fakeResourceStrategy } = context;
+      const session = sessionRow({ status: RevisionStatus.APPROVED });
+      lockTo(txMock, session);
+      seedRevisions(txMock, [
+        {
+          id: 'rev-1',
+          contentType: 'CAREER',
+          contentId: 'career-1',
+          baseVersion: 0,
+          snapshot: {},
+        },
+        ...(opts.resourceOps
+          ? [
+              {
+                id: 'rev-2',
+                contentType: 'RESOURCE' as ContentType,
+                contentId: 'resource-1',
+                baseVersion: 0,
+                snapshot: {},
+              },
+            ]
+          : []),
+      ]);
+      txMock.contentRevisionPublishEvent.count.mockResolvedValue(0);
+      txMock.revisionSession.update.mockResolvedValue(session);
+      txMock.career.findUnique.mockResolvedValue({
+        title: 'Frontend Engineer',
+        status: opts.status ?? CareerStatus.PUBLISHED,
+        pathway: { id: 'pathway-1', _count: { steps: 3 } },
+        savedByUsers: [{ userId: 'user-1' }, { userId: 'user-2' }],
+      } as never);
+      const plan = (operations: PlanOperation[]) => ({
+        operations,
+        blockers: [],
+        advisories: [],
+        stale: false,
+      });
+      m(fakeCareerStrategy.plan).mockReturnValue(plan(opts.careerOps));
+      m(fakeResourceStrategy.plan).mockReturnValue(
+        plan(opts.resourceOps ?? []),
+      );
+      context.dispatcherMock.roadmapUpdated.mockResolvedValue([pendingEmail]);
+
+      await context.service.publish('session-1', {
+        id: 'actor-1',
+        role: Role.PUBLISHER,
+      });
+      return context;
+    };
+
+    it('notifies the savers once, through the publish transaction', async () => {
+      const { dispatcherMock, txMock } = await publishWith({
+        careerOps: [stepTitleEdit],
+      });
+
+      expect(dispatcherMock.roadmapUpdated).toHaveBeenCalledTimes(1);
+      expect(dispatcherMock.roadmapUpdated).toHaveBeenCalledWith(
+        {
+          careerId: 'career-1',
+          careerTitle: 'Frontend Engineer',
+          pathwayId: 'pathway-1',
+          recipientUserIds: ['user-1', 'user-2'],
+        },
+        txMock,
+      );
+    });
+
+    it('notifies once when several revisions change steps', async () => {
+      const { dispatcherMock } = await publishWith({
+        careerOps: [stepTitleEdit],
+        resourceOps: [{ ...stepTitleEdit, entityId: 'step-2' }],
+      });
+
+      expect(dispatcherMock.roadmapUpdated).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends the pending emails after the commit and logs the recipient count', async () => {
+      const { dispatcherMock, logSpy, prismaMock } = await publishWith({
+        careerOps: [stepTitleEdit],
+      });
+
+      expect(dispatcherMock.sendPendingEmails).toHaveBeenCalledWith([
+        pendingEmail,
+      ]);
+      expect(
+        dispatcherMock.sendPendingEmails.mock.invocationCallOrder[0],
+      ).toBeGreaterThan(prismaMock.$transaction.mock.invocationCallOrder[0]);
+      expect(logSpy).toHaveBeenCalledWith(
+        { event: NotificationType.ROADMAP_UPDATED, recipientCount: 2 },
+        'Roadmap update notifications written',
+      );
+    });
+
+    it('does not notify for a resource-only change', async () => {
+      const { dispatcherMock } = await publishWith({
+        careerOps: [resourceLink],
+      });
+
+      expect(dispatcherMock.roadmapUpdated).not.toHaveBeenCalled();
+      expect(dispatcherMock.sendPendingEmails).not.toHaveBeenCalled();
+    });
+
+    it('does not notify for a retired career', async () => {
+      const { dispatcherMock } = await publishWith({
+        careerOps: [stepTitleEdit],
+        status: CareerStatus.RETIRED,
+      });
+
+      expect(dispatcherMock.roadmapUpdated).not.toHaveBeenCalled();
+    });
+
+    it('does not notify when the publish fails', async () => {
+      const { txMock, fakeCareerStrategy, dispatcherMock, service } = ctx();
+      lockTo(txMock, sessionRow({ status: RevisionStatus.APPROVED }));
+      seedRevisions(txMock, [
+        {
+          id: 'rev-1',
+          contentType: 'CAREER',
+          contentId: 'career-1',
+          baseVersion: 0,
+          snapshot: {},
+        },
+      ]);
+      txMock.contentRevisionPublishEvent.count.mockResolvedValue(0);
+      txMock.career.findUnique.mockResolvedValue({
+        status: CareerStatus.PUBLISHED,
+        pathway: { _count: { steps: 0 } },
+      } as never);
+      m(fakeCareerStrategy.plan).mockReturnValue({
+        operations: [stepTitleEdit],
+        blockers: [],
+        advisories: [],
+        stale: false,
+      });
+
+      await service
+        .publish('session-1', { id: 'actor-1', role: Role.PUBLISHER })
+        .catch(() => undefined);
+
+      expect(dispatcherMock.roadmapUpdated).not.toHaveBeenCalled();
+      expect(dispatcherMock.sendPendingEmails).not.toHaveBeenCalled();
     });
   });
 });

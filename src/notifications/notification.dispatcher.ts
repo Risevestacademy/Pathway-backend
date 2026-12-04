@@ -38,6 +38,13 @@ export interface FeedbackResolvedInput {
   actorUserId: string;
 }
 
+export interface RoadmapUpdatedInput {
+  careerId: string;
+  careerTitle: string;
+  pathwayId: string;
+  recipientUserIds: readonly string[];
+}
+
 @Injectable()
 export class NotificationDispatcher {
   private readonly logger = new Logger(NotificationDispatcher.name);
@@ -150,6 +157,59 @@ export class NotificationDispatcher {
         data: {},
       },
     ];
+  }
+
+  async roadmapUpdated(
+    { careerId, careerTitle, pathwayId, recipientUserIds }: RoadmapUpdatedInput,
+    tx: Prisma.TransactionClient,
+  ): Promise<PendingEmail[]> {
+    const type = NotificationType.ROADMAP_UPDATED;
+    const category = NOTIFICATION_EVENT_CATEGORY[type];
+    const preferences = await this.preferences.getCategoryForUsers(
+      recipientUserIds,
+      category,
+      tx,
+    );
+    const enabled = (channel: 'inAppEnabled' | 'emailEnabled') =>
+      [...preferences]
+        .filter(([, preference]) => preference[channel])
+        .map(([userId]) => userId);
+
+    // The web routes My Pathway from metadata.careerId
+    const written = await this.userNotifications.createMany(
+      enabled('inAppEnabled').map((userId) => ({
+        userId,
+        type,
+        category,
+        title: `${careerTitle} roadmap updated`,
+        body: 'We updated this roadmap. Your progress is saved.',
+        targetType: NotificationTargetType.PATHWAY,
+        targetId: pathwayId,
+        metadata: { careerId },
+      })),
+      tx,
+    );
+    if (written > 0)
+      this.logger.debug(
+        { type, category, count: written },
+        'Notifications written',
+      );
+
+    const emailUserIds = enabled('emailEnabled');
+    if (emailUserIds.length === 0) return [];
+
+    const recipients = await tx.user.findMany({
+      where: { id: { in: emailUserIds } },
+      select: { id: true, email: true },
+    });
+
+    return recipients.map(({ id, email }) => ({
+      userId: id,
+      type,
+      to: email,
+      template: 'roadmap-updated',
+      data: { careerTitle },
+    }));
   }
 
   async sendPendingEmails(pending: readonly PendingEmail[]): Promise<void> {

@@ -2,6 +2,7 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   CareerStatus,
   ContentType,
+  NotificationType,
   Prisma,
   ReviewDecision,
   RevisionStatus,
@@ -11,6 +12,8 @@ import {
 import { PrismaService } from '../prisma';
 import { DomainException, ROLE_RANK } from '../common';
 import { AnalyticsService } from '../analytics';
+import { NotificationDispatcher, type PendingEmail } from '../notifications';
+import { isRoadmapChange } from './roadmap-change';
 import { getStrategy, hasStrategy } from './envelope/registry';
 import { orderFor } from './envelope/publish-order';
 import { currentVersion } from './envelope/versions';
@@ -104,6 +107,7 @@ export class PublishingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly analytics: AnalyticsService,
+    private readonly dispatcher: NotificationDispatcher,
   ) {}
 
   // ───────────────────────────────────────────────────────────────────
@@ -868,6 +872,7 @@ export class PublishingService {
       // ── Apply loop. All writes happen here, after the staleness gate. ──
       const tempIdMap = new Map<string, string>();
       const published: PublishedRevisionDto[] = [];
+      let roadmapChanged = false;
 
       for (const rev of sorted) {
         const strategy = getStrategy(rev.contentType);
@@ -892,6 +897,7 @@ export class PublishingService {
             blockers: plan.blockers,
           });
         }
+        if (plan.operations.some(isRoadmapChange)) roadmapChanged = true;
 
         // 4. Apply.
         const applyResult = await strategy.apply(tx, plan, live, rev.contentId);
@@ -968,6 +974,12 @@ export class PublishingService {
           sessionId,
         );
 
+      // Once per publish, however many revisions changed steps
+      const roadmapUpdate =
+        roadmapChanged && session.contextType === 'CAREER'
+          ? await this.notifyRoadmapUpdated(tx, session.contextId)
+          : null;
+
       // ── Session transition. Once, after all applies. ──
       const now = new Date();
       await tx.revisionSession.update({
@@ -986,11 +998,23 @@ export class PublishingService {
         published,
         contextType: session.contextType,
         contextId: session.contextId,
+        roadmapUpdate,
       };
     });
 
     if ('failure' in result) {
       this.throwSessionFailure(result.failure, sessionId, result.details);
+    }
+
+    if (result.roadmapUpdate) {
+      this.logger.log(
+        {
+          event: NotificationType.ROADMAP_UPDATED,
+          recipientCount: result.roadmapUpdate.recipientCount,
+        },
+        'Roadmap update notifications written',
+      );
+      this.sendRoadmapEmails(sessionId, result.roadmapUpdate.pendingEmails);
     }
 
     this.analytics.capture('revision_session_published', actor.id, {
@@ -1601,6 +1625,56 @@ export class PublishingService {
         updatedAt: r.updatedAt,
       })),
     };
+  }
+
+  // Savers of a live career, in the publish transaction; a retired career is skipped
+  private async notifyRoadmapUpdated(
+    tx: Prisma.TransactionClient,
+    careerId: string,
+  ): Promise<{ recipientCount: number; pendingEmails: PendingEmail[] } | null> {
+    const career = await tx.career.findUnique({
+      where: { id: careerId },
+      select: {
+        title: true,
+        status: true,
+        pathway: { select: { id: true } },
+        savedByUsers: { select: { userId: true } },
+      },
+    });
+    if (!career?.pathway || career.status === CareerStatus.RETIRED) return null;
+
+    const recipientUserIds = career.savedByUsers.map(({ userId }) => userId);
+    const pendingEmails = await this.dispatcher.roadmapUpdated(
+      {
+        careerId,
+        careerTitle: career.title,
+        pathwayId: career.pathway.id,
+        recipientUserIds,
+      },
+      tx,
+    );
+    return { recipientCount: recipientUserIds.length, pendingEmails };
+  }
+
+  // After the commit, and never awaited: a failed email must not fail the publish
+  private sendRoadmapEmails(
+    sessionId: string,
+    pendingEmails: PendingEmail[],
+  ): void {
+    if (pendingEmails.length === 0) return;
+
+    void this.dispatcher
+      .sendPendingEmails(pendingEmails)
+      .catch((error: unknown) => {
+        this.logger.warn(
+          {
+            sessionId,
+            reason: 'EMAIL_DISPATCH_FAILED',
+            error: error instanceof Error ? error.name : 'Unknown',
+          },
+          'Roadmap notification email failed',
+        );
+      });
   }
 
   // Throws inside the publish transaction, so every apply rolls back

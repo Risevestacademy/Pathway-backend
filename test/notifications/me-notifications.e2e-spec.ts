@@ -127,6 +127,7 @@ describe('Me — Notifications (e2e)', () => {
           readAt: null,
           targetType: 'FEEDBACK',
           targetId: MISSING_ID,
+          metadata: null,
           createdAt: '2026-11-24T09:00:00.000Z',
         },
       ]);

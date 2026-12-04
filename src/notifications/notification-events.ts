@@ -9,4 +9,5 @@ export const NOTIFICATION_EVENT_CATEGORY: Readonly<
 > = {
   [NotificationType.FEEDBACK_REPLIED]: NotificationCategory.FEEDBACK_REPLIES,
   [NotificationType.FEEDBACK_RESOLVED]: NotificationCategory.FEEDBACK_REPLIES,
+  [NotificationType.ROADMAP_UPDATED]: NotificationCategory.ROADMAP_UPDATES,
 };

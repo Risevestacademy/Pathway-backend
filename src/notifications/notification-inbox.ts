@@ -22,6 +22,7 @@ export const notificationItemSelect = {
   readAt: true,
   targetType: true,
   targetId: true,
+  metadata: true,
   createdAt: true,
 } satisfies Prisma.NotificationSelect;
 

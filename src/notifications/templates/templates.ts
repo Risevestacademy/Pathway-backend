@@ -33,6 +33,10 @@ export const NOTIFICATION_TEMPLATES = {
     file: 'feedback-resolved',
     subject: 'Your feedback was resolved',
   },
+  'roadmap-updated': {
+    file: 'roadmap-updated',
+    subject: 'A roadmap you saved was updated',
+  },
   'email-change-otp': {
     file: 'email-change-otp',
     subject: 'Your Pathway email change verification code',

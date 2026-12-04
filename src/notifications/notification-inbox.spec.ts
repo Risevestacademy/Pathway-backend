@@ -25,6 +25,7 @@ const row = (id: string, createdAt = CREATED_AT): NotificationItemRow => ({
   readAt: null,
   targetType: null,
   targetId: null,
+  metadata: null,
   createdAt,
 });
 

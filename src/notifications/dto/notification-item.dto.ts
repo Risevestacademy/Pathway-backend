@@ -3,6 +3,7 @@ import {
   NotificationCategory,
   NotificationTargetType,
   NotificationType,
+  Prisma,
 } from '../../generated/prisma/client';
 
 export class NotificationItemDto {
@@ -49,6 +50,16 @@ export class NotificationItemDto {
     example: '5d2c8a41-7e3b-4f6a-9c0d-2b1e4f7a8c93',
   })
   targetId: string | null;
+
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: true,
+    nullable: true,
+    example: { careerId: 'b443c609-3b8f-4ff1-bb20-7c76825dc756' },
+    description:
+      'Extra routing data. ROADMAP_UPDATED carries the careerId; other types have null.',
+  })
+  metadata: Prisma.JsonValue | null;
 
   @ApiProperty({ example: '2026-11-24T09:15:30.123Z' })
   createdAt: Date;
