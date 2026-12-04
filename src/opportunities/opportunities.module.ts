@@ -5,6 +5,8 @@ import { OpportunitiesController } from './opportunities.controller';
 import { MeOpportunitiesController } from './me-opportunities.controller';
 import { AdminOpportunitiesController } from './admin-opportunities.controller';
 import { AdminOpportunitiesService } from './admin-opportunities.service';
+import { OpportunityStatusController } from './opportunity-status.controller';
+import { OpportunityStatusService } from './opportunity-status.service';
 
 @Module({
   imports: [PathwaysModule],
@@ -12,7 +14,12 @@ import { AdminOpportunitiesService } from './admin-opportunities.service';
     OpportunitiesController,
     MeOpportunitiesController,
     AdminOpportunitiesController,
+    OpportunityStatusController,
   ],
-  providers: [OpportunitiesService, AdminOpportunitiesService],
+  providers: [
+    OpportunitiesService,
+    AdminOpportunitiesService,
+    OpportunityStatusService,
+  ],
 })
 export class OpportunitiesModule {}
