@@ -73,6 +73,8 @@ export interface SeedSessionOptions {
 
   /** If provided, sets publishedAt. */
   publishedAt?: Date;
+
+  approvedAt?: Date;
 }
 
 export async function seedSession(
@@ -137,6 +139,12 @@ export async function seedSession(
         createdById: opts.createdById,
         createdCareer,
         submittedAt: opts.submittedAt ?? null,
+        approvedAt:
+          opts.approvedAt ??
+          (opts.status === RevisionStatus.APPROVED ||
+          opts.status === RevisionStatus.PUBLISHED
+            ? new Date()
+            : null),
         publishedAt: opts.publishedAt ?? null,
       },
     });

@@ -16,7 +16,11 @@ import { NotificationDispatcher, type PendingEmail } from '../notifications';
 import { isRoadmapChange } from './roadmap-change';
 import { getStrategy, hasStrategy } from './envelope/registry';
 import { orderFor } from './envelope/publish-order';
-import { currentVersion } from './envelope/versions';
+import {
+  currentVersion,
+  currentVersions,
+  versionKey,
+} from './envelope/versions';
 import { rewriteTempIds } from './envelope/temp-id';
 import { withoutAnswerKeys } from './envelope/snapshot-redaction';
 import type {
@@ -48,6 +52,11 @@ import {
   InReviewSessionsResponseDto,
   InReviewSessionSummaryDto,
 } from './dto/in-review-sessions.dto';
+import {
+  ApprovedSessionsQueryDto,
+  ApprovedSessionsResponseDto,
+  ApprovedSessionSummaryDto,
+} from './dto/approved-sessions.dto';
 
 // ─────────────────────────────────────────────────────────────────────
 // Constants
@@ -739,7 +748,11 @@ export class PublishingService {
       });
       await tx.revisionSession.update({
         where: { id: session.id },
-        data: { status: nextStatus },
+        data: {
+          status: nextStatus,
+          approvedAt:
+            nextStatus === RevisionStatus.APPROVED ? review.createdAt : null,
+        },
       });
       await tx.contentRevision.updateMany({
         where: { sessionId: session.id },
@@ -1370,6 +1383,113 @@ export class PublishingService {
     });
   }
 
+  async listApprovedSessions(
+    query: ApprovedSessionsQueryDto,
+  ): Promise<ApprovedSessionsResponseDto> {
+    const limit = query.limit ?? 20;
+    const cursor = query.cursor
+      ? decodeCursor(query.cursor, APPROVED_QUEUE)
+      : null;
+
+    return this.prisma.$transaction(async (tx) => {
+      const rows = await tx.revisionSession.findMany({
+        where: {
+          status: RevisionStatus.APPROVED,
+          approvedAt: { not: null },
+          ...(cursor
+            ? {
+                OR: [
+                  { approvedAt: { gt: cursor.submittedAt } },
+                  { approvedAt: cursor.submittedAt, id: { gt: cursor.id } },
+                ],
+              }
+            : {}),
+        },
+        select: {
+          id: true,
+          contextType: true,
+          contextId: true,
+          submittedAt: true,
+          approvedAt: true,
+          createdBy: {
+            select: {
+              profile: { select: { firstName: true, lastName: true } },
+            },
+          },
+          revisions: {
+            select: {
+              id: true,
+              contentType: true,
+              contentId: true,
+              baseVersion: true,
+              snapshot: true,
+            },
+          },
+          reviews: {
+            where: { decision: ReviewDecision.APPROVED },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            take: 1,
+            select: {
+              reviewer: {
+                select: {
+                  profile: { select: { firstName: true, lastName: true } },
+                },
+              },
+            },
+          },
+        },
+        orderBy: [{ approvedAt: 'asc' }, { id: 'asc' }],
+        take: limit + 1,
+      });
+
+      const hasNext = rows.length > limit;
+      const page = hasNext ? rows.slice(0, limit) : rows;
+
+      const versions = await currentVersions(
+        tx,
+        page.flatMap((s) => s.revisions),
+      );
+
+      const out: ApprovedSessionSummaryDto[] = [];
+      for (const s of page) {
+        const contextTitle = await this.resolveContextTitle(
+          tx,
+          s.contextType,
+          s.contextId,
+          s.revisions,
+        );
+
+        out.push({
+          id: s.id,
+          contextType: s.contextType,
+          contextId: s.contextId,
+          contextTitle,
+          submittedAt: s.submittedAt!,
+          approvedAt: s.approvedAt!,
+          submittedBy: displayName(s.createdBy.profile),
+          approvedBy: displayName(s.reviews[0]?.reviewer.profile),
+          revisionCount: s.revisions.length,
+          stale: s.revisions.some(
+            (rev) =>
+              rev.baseVersion <
+              (versions.get(versionKey(rev.contentType, rev.contentId)) ?? 0),
+          ),
+        });
+      }
+
+      const last = page[page.length - 1];
+      const nextCursor =
+        hasNext && last
+          ? encodeCursor(
+              { submittedAt: last.approvedAt!, id: last.id },
+              APPROVED_QUEUE,
+            )
+          : null;
+
+      return { sessions: out, nextCursor };
+    });
+  }
+
   // ───────────────────────────────────────────────────────────────────
   // Helpers
   // ───────────────────────────────────────────────────────────────────
@@ -1774,19 +1894,31 @@ export class PublishingService {
   }
 }
 
-export const encodeCursor = (c: { submittedAt: Date; id: string }): string =>
+const APPROVED_QUEUE = 'approved';
+
+export const encodeCursor = (
+  c: { submittedAt: Date; id: string },
+  queue?: string,
+): string =>
   Buffer.from(
-    JSON.stringify({ s: c.submittedAt.toISOString(), i: c.id }),
+    JSON.stringify({ s: c.submittedAt.toISOString(), i: c.id, q: queue }),
   ).toString('base64url');
 
-export const decodeCursor = (s: string): { submittedAt: Date; id: string } => {
+export const decodeCursor = (
+  s: string,
+  queue?: string,
+): { submittedAt: Date; id: string } => {
   try {
     const parsed = JSON.parse(Buffer.from(s, 'base64url').toString('utf8')) as {
       s?: unknown;
       i?: unknown;
+      q?: unknown;
     };
     if (typeof parsed.s !== 'string' || typeof parsed.i !== 'string') {
       throw new Error('cursor shape');
+    }
+    if (parsed.q !== queue) {
+      throw new Error('cursor queue');
     }
     const submittedAt = new Date(parsed.s);
     if (Number.isNaN(submittedAt.getTime())) {
@@ -1805,6 +1937,16 @@ export const decodeCursor = (s: string): { submittedAt: Date; id: string } => {
 // ─────────────────────────────────────────────────────────────────────
 // Small helpers
 // ─────────────────────────────────────────────────────────────────────
+
+function displayName(
+  profile:
+    { firstName: string | null; lastName: string | null } | null | undefined,
+): string | null {
+  if (!profile) return null;
+  return (
+    [profile.firstName, profile.lastName].filter(Boolean).join(' ') || null
+  );
+}
 
 function dedupeByCodeAndEntityId<T extends { code: string; entityId?: string }>(
   items: T[],

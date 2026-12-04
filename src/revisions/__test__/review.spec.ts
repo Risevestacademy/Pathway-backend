@@ -199,6 +199,10 @@ describe('PublishingService › review', () => {
     expect(result).toMatchObject({
       sessionStatus: RevisionStatus.REJECTED,
     });
+    expect(txMock.revisionSession.update).toHaveBeenCalledWith({
+      where: { id: 'session-1' },
+      data: { status: RevisionStatus.REJECTED, approvedAt: null },
+    });
     // Note is not in the payload (no note was provided), and analytics fires.
     expect(analyticsMock.capture).toHaveBeenCalledTimes(1);
   });
@@ -224,6 +228,10 @@ describe('PublishingService › review', () => {
     expect(txMock.contentRevisionPublishEvent.count).not.toHaveBeenCalled();
     expect(result).toMatchObject({
       sessionStatus: RevisionStatus.CHANGES_REQUESTED,
+    });
+    expect(txMock.revisionSession.update).toHaveBeenCalledWith({
+      where: { id: 'session-1' },
+      data: { status: RevisionStatus.CHANGES_REQUESTED, approvedAt: null },
     });
     expect(analyticsMock.capture).toHaveBeenCalledTimes(1);
   });
@@ -270,7 +278,7 @@ describe('PublishingService › review', () => {
     // Both transitions to APPROVED.
     expect(txMock.revisionSession.update).toHaveBeenCalledWith({
       where: { id: 'session-1' },
-      data: { status: RevisionStatus.APPROVED },
+      data: { status: RevisionStatus.APPROVED, approvedAt: createdAt },
     });
     expect(txMock.contentRevision.updateMany).toHaveBeenCalledWith({
       where: { sessionId: 'session-1' },

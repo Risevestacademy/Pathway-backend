@@ -4789,6 +4789,65 @@
         ]
       }
     },
+    "/admin/sessions/approved": {
+      "get": {
+        "description": "Minimum role: PUBLISHER.\n\nReturns every session currently in APPROVED, oldest approval first, with session id as the tie-break. A session leaves the queue once it is published. Call GET /admin/sessions/:id/diff for the changes.\n\n`approvedBy` is the reviewer on the latest APPROVED review. `stale` is true if any revision is behind its content root; publishing a stale session fails with SESSION_STALE.",
+        "operationId": "PublishingController_listApproved",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Max sessions to return. Default 20, max 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from a previous response's `nextCursor`. Omit for the first page.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovedSessionsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_CURSOR, or limit outside 1–100"
+          },
+          "401": {
+            "description": "Access token missing or invalid"
+          },
+          "403": {
+            "description": "The user is below PUBLISHER"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List sessions approved and awaiting publish",
+        "tags": [
+          "Admin - Sessions"
+        ]
+      }
+    },
     "/admin/sessions/{sessionId}": {
       "get": {
         "description": "Creator or REVIEWER+. Returns the session with its revisions (summaries only — no snapshots). Use `GET .../diff` to see the actual changes.",
@@ -13659,6 +13718,97 @@
           "submittedBy",
           "revisionCount",
           "stale"
+        ]
+      },
+      "ApprovedSessionSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contextType": {
+            "type": "string",
+            "enum": [
+              "CAREER",
+              "PATHWAY",
+              "PATHWAY_STAGE",
+              "PATHWAY_STEP",
+              "PATHWAY_STEP_TASK",
+              "RESOURCE",
+              "SKILL",
+              "OUTLOOK",
+              "SOURCE",
+              "STAGE_QUIZ",
+              "QUIZ_QUESTION"
+            ]
+          },
+          "contextId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contextTitle": {
+            "type": "string",
+            "description": "Resolved display title of the context root"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "submittedBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the session creator, or null if the profile has no name."
+          },
+          "approvedBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the reviewer on the latest APPROVED review, or null if the profile has no name."
+          },
+          "revisionCount": {
+            "type": "number",
+            "description": "Number of content revisions in the session"
+          },
+          "stale": {
+            "type": "boolean",
+            "description": "True if any revision is behind its content root. Publishing a stale session fails with SESSION_STALE."
+          }
+        },
+        "required": [
+          "id",
+          "contextType",
+          "contextId",
+          "contextTitle",
+          "submittedAt",
+          "approvedAt",
+          "submittedBy",
+          "approvedBy",
+          "revisionCount",
+          "stale"
+        ]
+      },
+      "ApprovedSessionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovedSessionSummaryDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor to pass as `?cursor=` for the next page, or null if this is the last page."
+          }
+        },
+        "required": [
+          "sessions",
+          "nextCursor"
         ]
       },
       "InReviewSessionsResponseDto": {

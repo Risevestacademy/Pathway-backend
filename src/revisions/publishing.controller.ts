@@ -46,6 +46,10 @@ import {
   InReviewSessionsQueryDto,
   InReviewSessionsResponseDto,
 } from './dto/in-review-sessions.dto';
+import {
+  ApprovedSessionsQueryDto,
+  ApprovedSessionsResponseDto,
+} from './dto/approved-sessions.dto';
 
 @ApiTags('Admin - Sessions')
 @ApiBearerAuth()
@@ -165,6 +169,35 @@ export class PublishingController {
     @Query() query: InReviewSessionsQueryDto,
   ): Promise<InReviewSessionsResponseDto> {
     return this.publishing.listInReviewSessions(query);
+  }
+
+  @ApiOperation({
+    summary: 'List sessions approved and awaiting publish',
+    description: [
+      'Minimum role: PUBLISHER.',
+      '',
+      'Returns every session currently in APPROVED, oldest approval first, ' +
+        'with session id as the tie-break. A session leaves the queue once ' +
+        'it is published. Call GET /admin/sessions/:id/diff for the changes.',
+      '',
+      '`approvedBy` is the reviewer on the latest APPROVED review. `stale` ' +
+        'is true if any revision is behind its content root; publishing a ' +
+        'stale session fails with SESSION_STALE.',
+    ].join('\n'),
+  })
+  @ApiResponse({ status: 200, type: ApprovedSessionsResponseDto })
+  @ApiResponse({
+    status: 400,
+    description: 'INVALID_CURSOR, or limit outside 1–100',
+  })
+  @ApiResponse({ status: 401, description: 'Access token missing or invalid' })
+  @ApiResponse({ status: 403, description: 'The user is below PUBLISHER' })
+  @Get('approved')
+  @MinRole(Role.PUBLISHER)
+  listApproved(
+    @Query() query: ApprovedSessionsQueryDto,
+  ): Promise<ApprovedSessionsResponseDto> {
+    return this.publishing.listApprovedSessions(query);
   }
 
   // ───────────────────────────────────────────────────────────────────
