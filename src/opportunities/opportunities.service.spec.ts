@@ -47,6 +47,7 @@ describe('OpportunitiesService', () => {
     verification: OpportunityVerification.VERIFIED,
     deadline: later,
     deadlineUnknown: false,
+    careers: [],
   };
 
   const detailRow = {
@@ -155,6 +156,7 @@ describe('OpportunitiesService', () => {
           location: 'Remote',
           status: 'OPEN',
           deadline: listRow.deadline,
+          careers: [],
           summary: 'Short.',
         },
       ]);
@@ -256,6 +258,7 @@ describe('OpportunitiesService', () => {
           location: 'Remote',
           status: 'OPEN',
           deadline: listRow.deadline,
+          careers: [],
           summary: 'Short.',
         },
       ]);
