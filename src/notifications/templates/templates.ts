@@ -33,6 +33,10 @@ export const NOTIFICATION_TEMPLATES = {
     file: 'feedback-resolved',
     subject: 'Your feedback was resolved',
   },
+  'roadmap-updated': {
+    file: 'roadmap-updated',
+    subject: 'A roadmap you saved was updated',
+  },
   'email-change-otp': {
     file: 'email-change-otp',
     subject: 'Your Pathway email change verification code',
@@ -44,10 +48,6 @@ export const NOTIFICATION_TEMPLATES = {
   'data-export-ready': {
     file: 'data-export-ready',
     subject: 'Your Pathway data export is ready',
-  },
-  'roadmap-updated': {
-    file: 'roadmap-updated',
-    subject: 'A roadmap you saved was updated',
   },
 } as const satisfies Record<string, NotificationTemplateDefinition>;
 
