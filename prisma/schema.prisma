@@ -938,6 +938,7 @@ model RevisionSession {
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   submittedAt   DateTime?
+  approvedAt    DateTime?
   publishedAt   DateTime?
   createdCareer Boolean        @default(false)
 
@@ -947,6 +948,7 @@ model RevisionSession {
 
   @@index([contextType, contextId, status])
   @@index([createdById])
+  @@index([status, approvedAt, id])
 }
 
 model ContentRevisionPublishEvent {

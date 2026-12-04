@@ -21,3 +21,29 @@ export async function currentVersion(
     where: { contentType, contentId },
   });
 }
+
+export const versionKey = (contentType: ContentType, contentId: string) =>
+  `${contentType}:${contentId}`;
+
+export async function currentVersions(
+  client: Prisma.TransactionClient,
+  roots: Array<{ contentType: ContentType; contentId: string }>,
+): Promise<Map<string, number>> {
+  const unique = [
+    ...new Map(
+      roots.map(({ contentType, contentId }) => [
+        versionKey(contentType, contentId),
+        { contentType, contentId },
+      ]),
+    ).values(),
+  ];
+  if (unique.length === 0) return new Map();
+  const groups = await client.contentRevisionPublishEvent.groupBy({
+    by: ['contentType', 'contentId'],
+    where: { OR: unique },
+    _count: { _all: true },
+  });
+  return new Map(
+    groups.map((g) => [versionKey(g.contentType, g.contentId), g._count._all]),
+  );
+}
