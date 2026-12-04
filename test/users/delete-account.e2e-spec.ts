@@ -33,6 +33,10 @@ describe('Me › Account deletion (e2e)', () => {
 
   const PASSWORD = 'Password123!';
   const NEW_PASSWORD = 'NewPassword456!';
+
+  /** Users created by this suite. `afterEach` deletes them; the user delete
+   *  cascades every personal-data row (profile, skills, pathways, badges,
+   *  notifications, exports, etc.). */
   const registeredIds: string[] = [];
 
   const deleteAccount = (accessToken: string, body: object) =>
@@ -63,12 +67,15 @@ describe('Me › Account deletion (e2e)', () => {
   };
 
   /**
-   * Seeds one row in every table the deletion purge targets, plus the
-   * staff-side nulled references. Returns the career/feedback ids the
-   * assertions need.
+   * Seeds one row in every table the deletion purge targets, plus staff-side
+   * content the deletion must NOT touch.
+   *
+   * Returns the created rows plus a `cleanup` closure that deletes exactly
+   * what this call created — staff content (Career, Field, Skill, Badge,
+   * Opportunity) does not cascade from User, so it needs explicit teardown.
+   * Exact-ID deletes mean this can't touch another suite's fixtures.
    */
   const seedUserData = async (userId: string, email: string) => {
-    // Field + Career (needed by UserCareer, UserPathway, ContentFeedback)
     const field = await prisma.field.create({
       data: {
         name: `e2e-field-${userId}`,
@@ -85,14 +92,14 @@ describe('Me › Account deletion (e2e)', () => {
       },
     });
 
-    // UserProfile
+    // UserProfile — already created by registerAndVerify, so upsert.
     await prisma.userProfile.upsert({
       where: { userId },
       update: {},
       create: { userId, firstName: 'Ada', lastName: 'Obi' },
     });
 
-    // AuthIdentity (fake Google)
+    // AuthIdentity (fake Google).
     await prisma.authIdentity.create({
       data: {
         userId,
@@ -101,7 +108,7 @@ describe('Me › Account deletion (e2e)', () => {
       },
     });
 
-    // Skill + UserSkill
+    // Skill + UserSkill.
     const skill = await prisma.skill.create({
       data: { name: `e2e-skill-${userId}` },
     });
@@ -109,7 +116,7 @@ describe('Me › Account deletion (e2e)', () => {
       data: { userId, skillId: skill.id },
     });
 
-    // Pathway + Step + UserPathway + UserPathwayStep
+    // Pathway + Step + UserPathway + UserPathwayStep.
     const pathway = await prisma.pathway.create({
       data: { careerId: career.id, title: 'e2e pathway' },
     });
@@ -129,7 +136,7 @@ describe('Me › Account deletion (e2e)', () => {
       data: { userId, pathwayStepId: step.id },
     });
 
-    // ActivityLedger
+    // ActivityLedger.
     await prisma.activityLedger.create({
       data: {
         userId,
@@ -139,7 +146,7 @@ describe('Me › Account deletion (e2e)', () => {
       },
     });
 
-    // Badge + UserBadge
+    // Badge + UserBadge.
     const badge = await prisma.badge.create({
       data: {
         name: `e2e-badge-${userId}`,
@@ -151,12 +158,12 @@ describe('Me › Account deletion (e2e)', () => {
       data: { userId, badgeId: badge.id },
     });
 
-    // UserCareer
+    // UserCareer.
     await prisma.userCareer.create({
       data: { userId, careerId: career.id },
     });
 
-    // Opportunity + UserSavedOpportunity
+    // Opportunity + UserSavedOpportunity.
     const opportunity = await prisma.opportunity.create({
       data: {
         title: `e2e opp ${userId}`,
@@ -171,7 +178,7 @@ describe('Me › Account deletion (e2e)', () => {
       data: { userId, opportunityId: opportunity.id },
     });
 
-    // Notification + NotificationPreference
+    // Notification + NotificationPreference.
     await prisma.notification.create({
       data: {
         userId,
@@ -190,8 +197,7 @@ describe('Me › Account deletion (e2e)', () => {
       },
     });
 
-    // ContentFeedback submitted by the user (staff-side reference, nulled
-    // not deleted)
+    // ContentFeedback submitted by the user — survives deletion, links nulled.
     const feedback = await prisma.contentFeedback.create({
       data: {
         category: FeedbackCategory.INCORRECT_CONTENT,
@@ -202,19 +208,32 @@ describe('Me › Account deletion (e2e)', () => {
       },
     });
 
-    // DataExportRequest + DataExport
-    const request_ = await prisma.dataExportRequest.create({
+    // DataExportRequest + DataExport.
+    const exportRequest = await prisma.dataExportRequest.create({
       data: { userId },
     });
     await prisma.dataExport.create({
       data: {
-        requestId: request_.id,
+        requestId: exportRequest.id,
         userId,
         status: DataExportStatus.PENDING,
       },
     });
 
-    return { career, feedback, skill, badge, opportunity, field };
+    const cleanup = async () => {
+      // Order: content first (feedback → career → field/pathway), then
+      // staff content that doesn't cascade from User.
+      await prisma.contentFeedback.deleteMany({
+        where: { careerId: career.id },
+      });
+      await prisma.career.deleteMany({ where: { id: career.id } });
+      await prisma.field.deleteMany({ where: { id: field.id } });
+      await prisma.skill.deleteMany({ where: { id: skill.id } });
+      await prisma.badge.deleteMany({ where: { id: badge.id } });
+      await prisma.opportunity.deleteMany({ where: { id: opportunity.id } });
+    };
+
+    return { career, feedback, cleanup };
   };
 
   beforeAll(async () => {
@@ -237,27 +256,15 @@ describe('Me › Account deletion (e2e)', () => {
     wireNotificationMock();
   });
 
-  afterAll(async () => {
-    // Delete careers first (they reference fields)
-    await prisma.career.deleteMany({
-      where: { slug: { startsWith: 'e2e-career-' } },
-    });
-    await prisma.field.deleteMany({
-      where: { slug: { startsWith: 'e2e-field-' } },
-    });
-    await prisma.skill.deleteMany({
-      where: { name: { startsWith: 'e2e-skill-' } },
-    });
-    await prisma.badge.deleteMany({
-      where: { name: { startsWith: 'e2e-badge-' } },
-    });
-    await prisma.opportunity.deleteMany({
-      where: { title: { startsWith: 'e2e opp ' } },
-    });
-
+  afterEach(async () => {
+    // Cascade: user delete removes every personal-data row this suite created.
     if (registeredIds.length) {
       await prisma.user.deleteMany({ where: { id: { in: registeredIds } } });
+      registeredIds.length = 0;
     }
+  });
+
+  afterAll(async () => {
     await app.close();
   });
 
@@ -265,171 +272,176 @@ describe('Me › Account deletion (e2e)', () => {
 
   it('purges personal data, nulls staff references, writes placeholder', async () => {
     const { id, email, accessToken, refreshToken } = await registerFresh();
-    const { career, feedback } = await seedUserData(id, email);
+    const { career, feedback, cleanup } = await seedUserData(id, email);
 
-    await deleteAccount(accessToken, {
-      currentPassword: PASSWORD,
-      confirm: DELETE_CONFIRMATION,
-    }).expect(204);
+    try {
+      await deleteAccount(accessToken, {
+        currentPassword: PASSWORD,
+        confirm: DELETE_CONFIRMATION,
+      }).expect(204);
 
-    // Personal-data tables are empty for this user.
-    const personalTables = [
-      prisma.userProfile,
-      prisma.authIdentity,
-      prisma.refreshToken,
-      prisma.passwordResetToken,
-      prisma.passwordResetOtp,
-      prisma.emailVerificationOtp,
-      prisma.emailChangeOtp,
-      prisma.userSkill,
-      prisma.userPathway,
-      prisma.userPathwayStep,
-      prisma.userTask,
-      prisma.userTaskChecklistItem,
-      prisma.userResourceCompletion,
-      prisma.activityLedger,
-      prisma.userBadge,
-      prisma.userCareer,
-      prisma.userSavedOpportunity,
-      prisma.notification,
-      prisma.notificationPreference,
-      prisma.quizAttempt,
-      prisma.dataExport,
-      prisma.dataExportRequest,
-    ] as const;
-    for (const table of personalTables) {
-      // Every table has `userId` except passwordResetOtp which does too,
-      // and quizAttempt / dataExport which do. Cast to avoid per-table types.
-      const count = await (
-        table as unknown as {
-          count(args: { where: { userId: string } }): Promise<number>;
-        }
-      ).count({ where: { userId: id } });
-      expect(count).toBe(0);
-    }
+      // Personal-data tables empty for this user.
+      const personalTables = [
+        prisma.userProfile,
+        prisma.authIdentity,
+        prisma.refreshToken,
+        prisma.passwordResetToken,
+        prisma.passwordResetOtp,
+        prisma.emailVerificationOtp,
+        prisma.emailChangeOtp,
+        prisma.userSkill,
+        prisma.userPathway,
+        prisma.userPathwayStep,
+        prisma.userTask,
+        prisma.userTaskChecklistItem,
+        prisma.userResourceCompletion,
+        prisma.activityLedger,
+        prisma.userBadge,
+        prisma.userCareer,
+        prisma.userSavedOpportunity,
+        prisma.notification,
+        prisma.notificationPreference,
+        prisma.quizAttempt,
+        prisma.dataExport,
+        prisma.dataExportRequest,
+      ] as const;
+      for (const table of personalTables) {
+        const count = await (
+          table as unknown as {
+            count(args: { where: { userId: string } }): Promise<number>;
+          }
+        ).count({ where: { userId: id } });
+        expect(count).toBe(0);
+      }
 
-    // Placeholder user row.
-    const user = await prisma.user.findUnique({ where: { id } });
-    expect(user).not.toBeNull();
-    expect(user!.email).toBe(`deleted-${id}@deleted.invalid`);
-    expect(user!.deletedAt).not.toBeNull();
-    expect(user!.passwordHash).toBeNull();
-    expect(user!.analyticsEnabled).toBe(false);
-    expect(user!.role).toBe(Role.USER);
-    expect(user!.tokenVersion).toBe(1);
+      // Placeholder user row.
+      const user = await prisma.user.findUnique({ where: { id } });
+      expect(user).not.toBeNull();
+      expect(user!.email).toBe(`deleted-${id}@deleted.invalid`);
+      expect(user!.deletedAt).not.toBeNull();
+      expect(user!.passwordHash).toBeNull();
+      expect(user!.analyticsEnabled).toBe(false);
+      expect(user!.role).toBe(Role.USER);
+      expect(user!.tokenVersion).toBe(1);
 
-    // Old real address gone from the table.
-    const oldEmailCount = await prisma.user.count({ where: { email } });
-    expect(oldEmailCount).toBe(0);
+      // Old real address gone from the table.
+      const oldEmailCount = await prisma.user.count({ where: { email } });
+      expect(oldEmailCount).toBe(0);
 
-    // ContentFeedback survives, link nulled.
-    const surviving = await prisma.contentFeedback.findUnique({
-      where: { id: feedback.id },
-    });
-    expect(surviving).not.toBeNull();
-    expect(surviving!.description).toBe('The salary data is wrong');
-    expect(surviving!.submittedById).toBeNull();
-    expect(surviving!.userEmail).toBeNull();
+      // ContentFeedback survives, links nulled.
+      const surviving = await prisma.contentFeedback.findUnique({
+        where: { id: feedback.id },
+      });
+      expect(surviving).not.toBeNull();
+      expect(surviving!.description).toBe('The salary data is wrong');
+      expect(surviving!.submittedById).toBeNull();
+      expect(surviving!.userEmail).toBeNull();
 
-    // Old access token → 401 SESSION_INVALID.
-    const meRes = await request(app.getHttpServer())
-      .get(`${apiPrefix}/auth/me`)
-      .set('Authorization', `Bearer ${accessToken}`)
-      .expect(401);
-    expect(meRes.body.code ?? meRes.body.error).toBe('SESSION_INVALID');
-
-    // Old refresh token → 401.
-    if (refreshToken) {
-      await request(app.getHttpServer())
-        .post(`${apiPrefix}/auth/refresh`)
-        .send({ refreshToken })
+      // Old access token → 401 SESSION_INVALID.
+      const meRes = await request(app.getHttpServer())
+        .get(`${apiPrefix}/auth/me`)
+        .set('Authorization', `Bearer ${accessToken}`)
         .expect(401);
-    }
+      expect(meRes.body.code ?? meRes.body.error).toBe('SESSION_INVALID');
 
-    // Career survives (staff content, only reviewedById/publishedById
-    // would be nulled — this user wasn't either, so it's untouched).
-    await expect(
-      prisma.career.findUnique({ where: { id: career.id } }),
-    ).resolves.not.toBeNull();
+      // Old refresh token → 401.
+      if (refreshToken) {
+        await request(app.getHttpServer())
+          .post(`${apiPrefix}/auth/refresh`)
+          .send({ refreshToken })
+          .expect(401);
+      }
+
+      // Career survives (staff content; this user was neither publisher nor
+      // reviewer, so no FK is nulled).
+      await expect(
+        prisma.career.findUnique({ where: { id: career.id } }),
+      ).resolves.not.toBeNull();
+    } finally {
+      await cleanup();
+    }
   });
 
   // ── 2. login after deletion matches wrong-password ────────────────
 
   it('login with the old email after deletion matches an unknown-email login', async () => {
-    const { email, accessToken } = await registerFresh();
-    await seedUserData(
-      (await prisma.user.findUniqueOrThrow({ where: { email } })).id,
-      email,
-    );
+    const { id, email, accessToken } = await registerFresh();
+    const { cleanup } = await seedUserData(id, email);
 
-    await deleteAccount(accessToken, {
-      currentPassword: PASSWORD,
-      confirm: DELETE_CONFIRMATION,
-    }).expect(204);
+    try {
+      await deleteAccount(accessToken, {
+        currentPassword: PASSWORD,
+        confirm: DELETE_CONFIRMATION,
+      }).expect(204);
 
-    const afterDelete = await login(email, PASSWORD).expect(401);
-    const unknown = await login(
-      `never-registered-${Date.now()}@test.com`,
-      PASSWORD,
-    ).expect(401);
+      const afterDelete = await login(email, PASSWORD).expect(401);
+      const unknown = await login(
+        `never-registered-${Date.now()}@test.com`,
+        PASSWORD,
+      ).expect(401);
 
-    // Identical response — the enumeration guard. `timestamp` is transport
-    // noise, not part of the enumeration surface.
-    expect(afterDelete.status).toBe(unknown.status);
-    const stripTimestamp = ({
-      timestamp: _t,
-      ...rest
-    }: {
-      timestamp: string;
-      [k: string]: unknown;
-    }) => rest;
-    expect(stripTimestamp(afterDelete.body)).toEqual(
-      stripTimestamp(unknown.body),
-    );
-    expect(Object.keys(afterDelete.body).sort()).toEqual(
-      Object.keys(unknown.body).sort(),
-    );
+      expect(afterDelete.status).toBe(unknown.status);
+      const stripTimestamp = ({
+        timestamp: _t,
+        ...rest
+      }: {
+        timestamp: string;
+        [k: string]: unknown;
+      }) => rest;
+      expect(stripTimestamp(afterDelete.body)).toEqual(
+        stripTimestamp(unknown.body),
+      );
+      expect(Object.keys(afterDelete.body).sort()).toEqual(
+        Object.keys(unknown.body).sort(),
+      );
+    } finally {
+      await cleanup();
+    }
   });
 
   // ── 3. re-register with the old real address ──────────────────────
 
   it('re-register with the old real email creates a new account', async () => {
     const original = await registerFresh();
-    await seedUserData(original.id, original.email);
+    const { cleanup } = await seedUserData(original.id, original.email);
 
-    await deleteAccount(original.accessToken, {
-      currentPassword: PASSWORD,
-      confirm: DELETE_CONFIRMATION,
-    }).expect(204);
+    try {
+      await deleteAccount(original.accessToken, {
+        currentPassword: PASSWORD,
+        confirm: DELETE_CONFIRMATION,
+      }).expect(204);
 
-    await request(app.getHttpServer())
-      .post(`${apiPrefix}/auth/register`)
-      .send({
-        email: original.email,
-        password: NEW_PASSWORD,
-        firstName: 'Ada',
-        lastName: 'Obi',
-      })
-      .expect(201);
-    const newUser = await prisma.user.findUniqueOrThrow({
-      where: { email: original.email },
-    });
-    expect(newUser.id).not.toBe(original.id);
-    expect(newUser.deletedAt).toBeNull();
-    registeredIds.push(newUser.id);
+      await request(app.getHttpServer())
+        .post(`${apiPrefix}/auth/register`)
+        .send({
+          email: original.email,
+          password: NEW_PASSWORD,
+          firstName: 'Ada',
+          lastName: 'Obi',
+        })
+        .expect(201);
 
-    // Verify, then log in with the new password.
-    const otp = await waitForOtp(original.email);
-    await request(app.getHttpServer())
-      .post(`${apiPrefix}/auth/verify-email`)
-      .send({ email: original.email, otp })
-      .expect(200);
+      const newUser = await prisma.user.findUniqueOrThrow({
+        where: { email: original.email },
+      });
+      expect(newUser.id).not.toBe(original.id);
+      expect(newUser.deletedAt).toBeNull();
+      registeredIds.push(newUser.id);
 
-    const relogin = await login(original.email, NEW_PASSWORD).expect(200);
-    await request(app.getHttpServer())
-      .get(`${apiPrefix}/auth/me`)
-      .set('Authorization', `Bearer ${relogin.body.accessToken}`)
-      .expect(200);
+      const otp = await waitForOtp(original.email);
+      await request(app.getHttpServer())
+        .post(`${apiPrefix}/auth/verify-email`)
+        .send({ email: original.email, otp })
+        .expect(200);
+
+      const relogin = await login(original.email, NEW_PASSWORD).expect(200);
+      await request(app.getHttpServer())
+        .get(`${apiPrefix}/auth/me`)
+        .set('Authorization', `Bearer ${relogin.body.accessToken}`)
+        .expect(200);
+    } finally {
+      await cleanup();
+    }
   });
 
   // ── 4. staff refused ──────────────────────────────────────────────
@@ -441,9 +453,8 @@ describe('Me › Account deletion (e2e)', () => {
       data: { role: Role.EDITOR },
     });
 
-    // NB: the JWT still carries `role: 'USER'` because tokenVersion didn't
-    // change. The service reads the DB row and rejects on role !== USER —
-    // that's the guard this case proves.
+    // JWT still carries `role: 'USER'` (tokenVersion unchanged). The service
+    // reads the DB row and rejects on role !== USER — that's the guard here.
     const res = await deleteAccount(registered.accessToken, {
       currentPassword: PASSWORD,
       confirm: DELETE_CONFIRMATION,
@@ -508,7 +519,6 @@ describe('Me › Account deletion (e2e)', () => {
     expect(row!.deletedAt).toBeNull();
     expect(row!.email).not.toContain('@deleted.invalid');
 
-    // Same token still works.
     await request(app.getHttpServer())
       .get(`${apiPrefix}/auth/me`)
       .set('Authorization', `Bearer ${accessToken}`)
