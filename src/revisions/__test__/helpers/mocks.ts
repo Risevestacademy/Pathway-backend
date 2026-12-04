@@ -34,6 +34,7 @@ export const makeTxMock = () => ({
     create: jest.fn(),
     createMany: jest.fn(),
     count: jest.fn(),
+    groupBy: jest.fn(),
     deleteMany: jest.fn(),
   },
   career: {
