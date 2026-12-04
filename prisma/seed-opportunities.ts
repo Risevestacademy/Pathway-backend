@@ -2,6 +2,7 @@ import {
   OpportunityType,
   OpportunityVerification,
   PrismaClient,
+  Role,
 } from '../src/generated/prisma/client';
 
 /**
@@ -15,6 +16,9 @@ import {
  * Create-only, like the catalog: an opportunity that already exists is left alone,
  * so admin edits survive re-seeding. SEED_REFRESH_CATALOG=true overwrites them.
  * Run this after seedCatalog, because it links to careers and skills by slug/name.
+ *
+ * Each listing records the oldest ADMIN user as its creator. If no admin exists
+ * yet, createdById is left null, which is also what older rows have.
  */
 const REFRESH = process.env.SEED_REFRESH_CATALOG === 'true';
 
@@ -154,6 +158,12 @@ export async function seedOpportunities(prisma: PrismaClient): Promise<void> {
     ),
   );
 
+  const creator = await prisma.user.findFirst({
+    where: { role: Role.ADMIN },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true },
+  });
+
   for (const { id, careers, skills, ...opportunity } of OPPORTUNITIES) {
     if (!REFRESH) {
       const existing = await prisma.opportunity.findUnique({
@@ -168,6 +178,7 @@ export async function seedOpportunities(prisma: PrismaClient): Promise<void> {
 
     const data = {
       ...opportunity,
+      ...(creator && { createdById: creator.id }),
       verification: OpportunityVerification.VERIFIED,
       verifiedAt: CHECKED_AT,
       lastCheckedAt: CHECKED_AT,

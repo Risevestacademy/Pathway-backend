@@ -271,7 +271,8 @@ model User {
   publishedCareers      Career[]               @relation("CareerPublishedBy")
   reviewedCareers       Career[]               @relation("CareerReviewedBy")
 
-  verifiedOpportunities Opportunity[]
+  verifiedOpportunities Opportunity[] @relation("OpportunityVerifiedBy")
+  createdOpportunities  Opportunity[] @relation("OpportunityCreatedBy")
   savedOpportunities    UserSavedOpportunity[]
 
   userTasks               UserTask[]
@@ -1013,11 +1014,13 @@ model Opportunity {
   verification     OpportunityVerification @default(DRAFT)
   verifiedById     String?
   verifiedAt       DateTime?
+  createdById      String?
   lastCheckedAt    DateTime?
   createdAt        DateTime                @default(now())
   updatedAt        DateTime                @updatedAt
 
-  verifiedBy User?                  @relation(fields: [verifiedById], references: [id], onDelete: SetNull)
+  verifiedBy User? @relation("OpportunityVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+  createdBy  User? @relation("OpportunityCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   careers    OpportunityCareer[]
   skills     OpportunitySkill[]
   saves      UserSavedOpportunity[]
@@ -1025,6 +1028,7 @@ model Opportunity {
   @@index([verification, deadline])
   @@index([type])
   @@index([verifiedById])
+  @@index([createdById])
 }
 
 model OpportunityCareer {
