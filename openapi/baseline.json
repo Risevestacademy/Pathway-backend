@@ -179,6 +179,57 @@
         ]
       }
     },
+    "/me/data-export": {
+      "post": {
+        "operationId": "MeController_requestDataExport",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Export queued"
+          },
+          "429": {
+            "description": "Daily limit reached"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Request a copy of your data by email",
+        "tags": [
+          "Me - Settings - Account"
+        ]
+      }
+    },
+    "/data-exports/download": {
+      "get": {
+        "operationId": "DataExportsController_download",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "query",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The export JSON file"
+          },
+          "404": {
+            "description": "Unknown token"
+          },
+          "410": {
+            "description": "Token expired or already used"
+          }
+        },
+        "summary": "Download a data export by its single-use token",
+        "tags": [
+          "Data export"
+        ]
+      }
+    },
     "/me/notifications": {
       "get": {
         "description": "Newest first. Pass the returned nextCursor as cursor to read the next page.",
@@ -2012,6 +2063,11 @@
             "description": "The user hasn't saved this pathway's career."
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "summary": "Mark or unmark a pathway step as complete",
         "tags": [
           "Pathways"
@@ -2076,6 +2132,11 @@
             "description": "The user hasn't saved this pathway's career."
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "summary": "Mark or unmark a pathway resource as complete",
         "tags": [
           "Pathways"
@@ -2140,6 +2201,11 @@
             "description": "The user hasn't saved this pathway's career."
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "summary": "Mark or unmark a practice task as complete",
         "tags": [
           "Pathways"
@@ -2213,6 +2279,11 @@
             "description": "The user hasn't saved this pathway's career."
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "summary": "Tick or untick an item on a practice task's checklist",
         "tags": [
           "Pathways"
@@ -4198,6 +4269,226 @@
         "summary": "List opportunities for the signed-in user's active pathway",
         "tags": [
           "Me"
+        ]
+      }
+    },
+    "/admin/opportunities": {
+      "get": {
+        "description": "Staff only (EDITOR or above). Drafts, verified and withdrawn listings are all returned, newest first. Filter by verification, type, derived status, and whether the last check is older than a number of days (a listing never checked counts as older). Includes the verifier, verified time and last-checked time, which the public endpoints never return.",
+        "operationId": "AdminOpportunitiesController_listOpportunities",
+        "parameters": [
+          {
+            "name": "verification",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "VERIFIED",
+                "WITHDRAWN"
+              ]
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "INTERNSHIP",
+                "JOB",
+                "FELLOWSHIP",
+                "HACKATHON",
+                "SCHOLARSHIP",
+                "PROGRAMME"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Derived status, with the same rules as the public list: CLOSING_SOON is within 7 days, ROLLING is no deadline.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "OPEN",
+                "CLOSING_SOON",
+                "CLOSED",
+                "ROLLING"
+              ]
+            }
+          },
+          {
+            "name": "lastCheckedOlderThanDays",
+            "required": false,
+            "in": "query",
+            "description": "Only listings whose last check is older than this many days. A listing that has never been checked counts as older.",
+            "schema": {
+              "minimum": 0,
+              "maximum": 3650,
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedAdminOpportunitiesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A filter or pagination value is invalid (VALIDATION_ERROR)"
+          },
+          "401": {
+            "description": "Access token missing or invalid"
+          },
+          "403": {
+            "description": "The caller is not staff"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List opportunities in any verification state",
+        "tags": [
+          "Admin Opportunities"
+        ]
+      },
+      "post": {
+        "description": "Staff only (EDITOR or above). The listing is created as DRAFT and the creator is the caller. The creator and the verification fields cannot be set in the body. Send a deadline, or deadlineUnknown: true for a rolling listing, never both. A draft may be incomplete; completeness is checked when it is verified.",
+        "operationId": "AdminOpportunitiesController_createOpportunity",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOpportunityDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOpportunityDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A field is invalid (VALIDATION_ERROR), both a deadline and deadlineUnknown were sent (DEADLINE_AND_UNKNOWN), or a career does not exist (CAREER_NOT_FOUND)"
+          },
+          "401": {
+            "description": "Access token missing or invalid"
+          },
+          "403": {
+            "description": "The caller is not staff"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create an opportunity as a draft",
+        "tags": [
+          "Admin Opportunities"
+        ]
+      }
+    },
+    "/admin/opportunities/{id}": {
+      "patch": {
+        "description": "Staff only (EDITOR or above). Field edits only: verification is not editable here, and an edit never changes it. A field that is not sent is left alone. careerIds, when sent, replaces the whole set. Editing a VERIFIED listing re-runs the completeness check and is rejected if the listing would be left incomplete.",
+        "operationId": "AdminOpportunitiesController_updateOpportunity",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Opportunity UUID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOpportunityDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOpportunityDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed id, an invalid field (VALIDATION_ERROR), both a deadline and deadlineUnknown (DEADLINE_AND_UNKNOWN), a career that does not exist (CAREER_NOT_FOUND), or an edit that would leave a verified listing incomplete (OPPORTUNITY_INCOMPLETE, with the problems in details)"
+          },
+          "401": {
+            "description": "Access token missing or invalid"
+          },
+          "403": {
+            "description": "The caller is not staff"
+          },
+          "404": {
+            "description": "Opportunity does not exist"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Edit the fields of an opportunity",
+        "tags": [
+          "Admin Opportunities"
         ]
       }
     },
@@ -12073,6 +12364,21 @@
           "publishedAt"
         ]
       },
+      "OpportunityCareerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
       "OpportunityListItemDto": {
         "type": "object",
         "properties": {
@@ -12125,6 +12431,13 @@
             "type": "string",
             "example": "Join the payments team for a 12-week internship building…",
             "description": "The description, cut to 160 characters at a word boundary with \"…\"."
+          },
+          "careers": {
+            "description": "The careers the listing is linked to, by title, for the directory card tags. Same shape as the detail response.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpportunityCareerDto"
+            }
           }
         },
         "required": [
@@ -12135,22 +12448,8 @@
           "location",
           "status",
           "deadline",
-          "summary"
-        ]
-      },
-      "OpportunityCareerDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "title"
+          "summary",
+          "careers"
         ]
       },
       "OpportunitySkillDto": {
@@ -12291,6 +12590,483 @@
           "opportunityId",
           "savedAt"
         ]
+      },
+      "OpportunityVerifierDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "AdminOpportunityListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "INTERNSHIP",
+              "JOB",
+              "FELLOWSHIP",
+              "HACKATHON",
+              "SCHOLARSHIP",
+              "PROGRAMME"
+            ]
+          },
+          "organisation": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "CLOSING_SOON",
+              "CLOSED",
+              "ROLLING"
+            ],
+            "description": "Derived from the deadline, whatever the verification state."
+          },
+          "deadline": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "deadlineUnknown": {
+            "type": "boolean"
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "VERIFIED",
+              "WITHDRAWN"
+            ]
+          },
+          "verifier": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpportunityVerifierDto"
+              }
+            ]
+          },
+          "verifiedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "lastCheckedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "createdById": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "type",
+          "organisation",
+          "location",
+          "status",
+          "deadline",
+          "deadlineUnknown",
+          "verification",
+          "verifier",
+          "verifiedAt",
+          "lastCheckedAt",
+          "createdById",
+          "createdAt"
+        ]
+      },
+      "PaginatedAdminOpportunitiesDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminOpportunityListItemDto"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "Number of listings matching the filters."
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "limit"
+        ]
+      },
+      "CreateOpportunityDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "Backend Intern"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "INTERNSHIP",
+              "JOB",
+              "FELLOWSHIP",
+              "HACKATHON",
+              "SCHOLARSHIP",
+              "PROGRAMME"
+            ],
+            "example": "INTERNSHIP"
+          },
+          "organisation": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "Northwind Labs"
+          },
+          "isPrivateOrg": {
+            "type": "boolean",
+            "default": false
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "Lagos, Nigeria"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "responsibilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "audience": {
+            "description": "Who can apply. These entries are the eligibility statement, and at least one is needed before the listing can be verified.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pay": {
+            "type": "string",
+            "nullable": true
+          },
+          "duration": {
+            "type": "string",
+            "nullable": true
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "applyUrl": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "deadline": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Send either a deadline or deadlineUnknown: true (a rolling listing), never both. A draft may have neither, but it cannot be verified until one is set."
+          },
+          "deadlineUnknown": {
+            "type": "boolean",
+            "default": false,
+            "description": "True for a rolling listing with no deadline."
+          },
+          "careerIds": {
+            "description": "Careers the listing is linked to. On an edit, a list replaces the whole set. A verified listing needs at least one.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "type",
+          "organisation",
+          "location",
+          "description",
+          "applyUrl"
+        ]
+      },
+      "AdminOpportunityDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "INTERNSHIP",
+              "JOB",
+              "FELLOWSHIP",
+              "HACKATHON",
+              "SCHOLARSHIP",
+              "PROGRAMME"
+            ]
+          },
+          "organisation": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "CLOSING_SOON",
+              "CLOSED",
+              "ROLLING"
+            ],
+            "description": "Derived from the deadline, whatever the verification state."
+          },
+          "deadline": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "deadlineUnknown": {
+            "type": "boolean"
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "VERIFIED",
+              "WITHDRAWN"
+            ]
+          },
+          "verifier": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpportunityVerifierDto"
+              }
+            ]
+          },
+          "verifiedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "lastCheckedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "createdById": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "responsibilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "audience": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pay": {
+            "type": "string",
+            "nullable": true
+          },
+          "duration": {
+            "type": "string",
+            "nullable": true
+          },
+          "startDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "applyUrl": {
+            "type": "string"
+          },
+          "isPrivateOrg": {
+            "type": "boolean"
+          },
+          "careers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpportunityCareerDto"
+            }
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "type",
+          "organisation",
+          "location",
+          "status",
+          "deadline",
+          "deadlineUnknown",
+          "verification",
+          "verifier",
+          "verifiedAt",
+          "lastCheckedAt",
+          "createdById",
+          "createdAt",
+          "description",
+          "responsibilities",
+          "audience",
+          "pay",
+          "duration",
+          "startDate",
+          "applyUrl",
+          "isPrivateOrg",
+          "careers",
+          "updatedAt"
+        ]
+      },
+      "UpdateOpportunityDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "Backend Intern"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "INTERNSHIP",
+              "JOB",
+              "FELLOWSHIP",
+              "HACKATHON",
+              "SCHOLARSHIP",
+              "PROGRAMME"
+            ],
+            "example": "INTERNSHIP"
+          },
+          "organisation": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "Northwind Labs"
+          },
+          "isPrivateOrg": {
+            "type": "boolean",
+            "default": false
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "Lagos, Nigeria"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 5000
+          },
+          "responsibilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "audience": {
+            "description": "Who can apply. These entries are the eligibility statement, and at least one is needed before the listing can be verified.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pay": {
+            "type": "string",
+            "nullable": true
+          },
+          "duration": {
+            "type": "string",
+            "nullable": true
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "applyUrl": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "deadline": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Send either a deadline or deadlineUnknown: true (a rolling listing), never both. A draft may have neither, but it cannot be verified until one is set."
+          },
+          "deadlineUnknown": {
+            "type": "boolean",
+            "default": false,
+            "description": "True for a rolling listing with no deadline."
+          },
+          "careerIds": {
+            "description": "Careers the listing is linked to. On an edit, a list replaces the whole set. A verified listing needs at least one.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
       },
       "AvatarSignatureResponseDto": {
         "type": "object",

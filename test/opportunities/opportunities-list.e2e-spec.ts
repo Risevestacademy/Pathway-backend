@@ -20,6 +20,7 @@ interface ListItem {
   location: string;
   status: string;
   deadline: string | null;
+  careers: { id: string; title: string }[];
   summary: string;
 }
 
@@ -179,6 +180,7 @@ describe('GET /opportunities (e2e)', () => {
       location: 'Remote',
       status: 'ROLLING',
       deadline: null,
+      careers: [{ id: catalog.publishedCareerId, title: `Career a ${marker}` }],
       summary: 'Description for rolling',
     });
   });

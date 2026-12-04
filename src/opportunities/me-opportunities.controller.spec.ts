@@ -58,6 +58,7 @@ describe('MeOpportunitiesController', () => {
           status: 'OPEN',
           deadline: null,
           summary: 'Short.',
+          careers: [],
         },
       ];
       mockOpportunitiesService.listMyOpportunities.mockResolvedValue(items);

@@ -120,6 +120,7 @@ describe('toOpportunityListItem', () => {
     verification: OpportunityVerification.VERIFIED,
     deadline: new Date('2026-11-09T12:00:00.000Z'),
     deadlineUnknown: false,
+    careers: [{ career: { id: 'career-1', title: 'Backend Engineer' } }],
   };
 
   it('maps the row with its derived status and summary', () => {
@@ -131,8 +132,15 @@ describe('toOpportunityListItem', () => {
       location: 'Remote',
       status: 'CLOSING_SOON',
       deadline: row.deadline,
+      careers: [{ id: 'career-1', title: 'Backend Engineer' }],
       summary: 'Short.',
     });
+  });
+
+  it('returns an empty careers list when none are linked', () => {
+    expect(toOpportunityListItem({ ...row, careers: [] }, now).careers).toEqual(
+      [],
+    );
   });
 
   it('shows a listing with no deadline as ROLLING', () => {
@@ -192,6 +200,7 @@ describe('toOpportunityListItemWithSave', () => {
     verification: OpportunityVerification.VERIFIED,
     deadline: new Date('2026-12-06T12:00:00.000Z'),
     deadlineUnknown: false,
+    careers: [],
   };
 
   it('sets isSaved true when the caller’s save is present', () => {
