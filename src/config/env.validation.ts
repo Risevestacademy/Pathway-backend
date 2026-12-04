@@ -338,6 +338,10 @@ export class EnvironmentVariables {
     },
   )
   DATA_EXPORT_CLEANUP_CRON: string = '*/15 * * * *';
+
+  @IsUrl(FRONTEND_URL_OPTIONS)
+  DATA_EXPORT_DOWNLOAD_URL: string =
+    'http://localhost:3000/api/v1/data-exports/download';
 }
 
 export function validateEnv(

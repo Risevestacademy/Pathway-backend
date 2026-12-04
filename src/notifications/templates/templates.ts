@@ -41,6 +41,10 @@ export const NOTIFICATION_TEMPLATES = {
     file: 'email-change-attempt',
     subject: 'A request was made to change your Pathway email',
   },
+  'data-export-ready': {
+    file: 'data-export-ready',
+    subject: 'Your Pathway data export is ready',
+  },
 } as const satisfies Record<string, NotificationTemplateDefinition>;
 
 export type NotificationTemplateName = keyof typeof NOTIFICATION_TEMPLATES;

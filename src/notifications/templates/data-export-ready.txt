@@ -1,0 +1,8 @@
+Your Pathway data export is ready.
+
+Download it here (one use only, expires in {{expiresInMinutes}} minutes):
+{{downloadUrl}}
+
+If you didn't request this, you can safely ignore this email.
+
+— Pathway

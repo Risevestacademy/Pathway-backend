@@ -1207,8 +1207,8 @@ model DataExport {
   id         String           @id @default(uuid())
   requestId  String           @unique
   userId     String
-  tokenHash  String           @unique
-  expiresAt  DateTime
+  tokenHash  String?          @unique
+  expiresAt  DateTime?
   status     DataExportStatus @default(PENDING)
   file       Bytes?
   attempts   Int              @default(0)
