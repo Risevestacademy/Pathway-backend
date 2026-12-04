@@ -72,7 +72,13 @@ export class ExportBuilderJob {
     // Reuse the stored file and token so the link from the first attempt stays
     // valid; only send again.
     if (row.file && row.tokenHash && row.expiresAt) {
-      await this.sendAndFinalise(row);
+      await this.sendAndFinalise({
+        id: row.id,
+        userId: row.userId,
+        requestId: row.requestId,
+        tokenHash: row.tokenHash,
+        expiresAt: row.expiresAt,
+      });
       return;
     }
 
@@ -162,6 +168,7 @@ export class ExportBuilderJob {
       await this.notifications.send(recipient.email, 'data-export-ready', {
         downloadUrl,
         expiresInMinutes: ttlMinutes,
+        expiresInDays: Math.round(ttlMinutes / (60 * 24)),
       });
     } catch (err) {
       const current = await this.prisma.dataExport.findUniqueOrThrow({

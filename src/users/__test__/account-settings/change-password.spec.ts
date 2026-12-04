@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import { HttpStatus } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { DomainException } from '../../../common';
-import { useAccountSettingsTestContext } from '../helpers/setup';
+import { useAccountSettingsTestContext } from './helpers/setup';
 
 describe('UserAccountSettingsService › changePassword', () => {
   const ctx = useAccountSettingsTestContext();

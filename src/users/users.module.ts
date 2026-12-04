@@ -19,6 +19,6 @@ import { DataExportsController } from './data-exports.controller';
     DataExportsService,
     DataExportBuilder,
   ],
-  exports: [UsersService, UserSessionLookup],
+  exports: [UsersService, UserSessionLookup, DataExportBuilder],
 })
 export class UsersModule {}
