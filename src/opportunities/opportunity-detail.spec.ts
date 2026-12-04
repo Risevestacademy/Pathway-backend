@@ -85,7 +85,7 @@ describe('opportunity detail', () => {
         row({ deadline: null, deadlineUnknown: true }),
         now,
       );
-      expect(result.status).toBe('OPEN');
+      expect(result.status).toBe('ROLLING');
       expect(result.deadline).toBeNull();
     });
 

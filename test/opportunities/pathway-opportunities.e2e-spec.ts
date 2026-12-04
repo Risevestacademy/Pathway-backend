@@ -192,7 +192,7 @@ describe('GET /me/opportunities?scope=pathway (e2e)', () => {
     expect(items.map((item) => item.status)).toEqual([
       'CLOSING_SOON',
       'OPEN',
-      'OPEN',
+      'ROLLING',
     ]);
   });
 

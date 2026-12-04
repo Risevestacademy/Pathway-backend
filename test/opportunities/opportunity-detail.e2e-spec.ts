@@ -167,12 +167,12 @@ describe('GET /opportunities/:id (e2e)', () => {
     expect(body).toMatchObject({ id: ids.closed, status: 'CLOSED' });
   });
 
-  it('returns a open listing with a null deadline', async () => {
+  it('returns a rolling listing with a null deadline', async () => {
     const { body } = await detail(ids.open).expect(200);
 
     expect(body).toMatchObject({
       id: ids.open,
-      status: 'OPEN',
+      status: 'ROLLING',
       deadline: null,
     });
   });
