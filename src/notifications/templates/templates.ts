@@ -49,6 +49,10 @@ export const NOTIFICATION_TEMPLATES = {
     file: 'data-export-ready',
     subject: 'Your Pathway data export is ready',
   },
+  'account-deleted': {
+    file: 'account-deleted',
+    subject: 'Your Pathway Account has been deleted',
+  },
 } as const satisfies Record<string, NotificationTemplateDefinition>;
 
 export type NotificationTemplateName = keyof typeof NOTIFICATION_TEMPLATES;
