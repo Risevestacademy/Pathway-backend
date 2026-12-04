@@ -135,13 +135,13 @@ describe('toOpportunityListItem', () => {
     });
   });
 
-  it('shows a listing with no deadline as OPEN', () => {
+  it('shows a listing with no deadline as ROLLING', () => {
     expect(
       toOpportunityListItem(
         { ...row, deadline: null, deadlineUnknown: true },
         now,
       ).status,
-    ).toBe('OPEN');
+    ).toBe('ROLLING');
   });
 });
 

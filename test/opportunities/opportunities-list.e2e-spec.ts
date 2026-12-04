@@ -161,7 +161,7 @@ describe('GET /opportunities (e2e)', () => {
       'CLOSING_SOON',
       'OPEN',
       'OPEN',
-      'OPEN',
+      'ROLLING',
     ]);
   });
 
@@ -177,7 +177,7 @@ describe('GET /opportunities (e2e)', () => {
       type: OpportunityType.FELLOWSHIP,
       organisation: `Org ${marker}`,
       location: 'Remote',
-      status: 'OPEN',
+      status: 'ROLLING',
       deadline: null,
       summary: 'Description for rolling',
     });
