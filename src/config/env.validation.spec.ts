@@ -758,10 +758,10 @@ describe('validateEnv', () => {
       const config = validateEnv(validEnv);
 
       expect(config.DATA_EXPORT_DAILY_LIMIT).toBe(1);
-      expect(config.DATA_EXPORT_TOKEN_TTL_MINUTES).toBe(1440);
+      expect(config.DATA_EXPORT_TOKEN_TTL_MINUTES).toBe(10080);
       expect(config.DATA_EXPORT_MAX_ATTEMPTS).toBe(3);
-      expect(config.DATA_EXPORT_BUILD_CRON).toBe('*/1 * * * *');
-      expect(config.DATA_EXPORT_CLEANUP_CRON).toBe('*/15 * * * *');
+      expect(config.DATA_EXPORT_BUILD_CRON).toBe('*/5 * * * *');
+      expect(config.DATA_EXPORT_CLEANUP_CRON).toBe('0 * * * *');
     });
 
     it('coerces the numeric export vars from strings', () => {
@@ -854,8 +854,8 @@ describe('validateEnv', () => {
       // proof for existing deployed environments.
       expect(() => validateEnv(validEnv)).not.toThrow();
       const config = validateEnv(validEnv);
-      expect(config.DATA_EXPORT_BUILD_CRON).toBe('*/1 * * * *');
-      expect(config.DATA_EXPORT_CLEANUP_CRON).toBe('*/15 * * * *');
+      expect(config.DATA_EXPORT_BUILD_CRON).toBe('*/5 * * * *');
+      expect(config.DATA_EXPORT_CLEANUP_CRON).toBe('0 * * * *');
     });
 
     it('accepts DATA_EXPORT_BUILD_CRON and DATA_EXPORT_CLEANUP_CRON omitted entirely', () => {
@@ -869,8 +869,8 @@ describe('validateEnv', () => {
 
       expect(() => validateEnv(withoutCrons)).not.toThrow();
       const config = validateEnv(withoutCrons);
-      expect(config.DATA_EXPORT_BUILD_CRON).toBe('*/1 * * * *');
-      expect(config.DATA_EXPORT_CLEANUP_CRON).toBe('*/15 * * * *');
+      expect(config.DATA_EXPORT_BUILD_CRON).toBe('*/5 * * * *');
+      expect(config.DATA_EXPORT_CLEANUP_CRON).toBe('0 * * * *');
     });
   });
 });

@@ -327,7 +327,7 @@ export class EnvironmentVariables {
       message: 'DATA_EXPORT_BUILD_CRON must be a 5-field cron expression',
     },
   )
-  DATA_EXPORT_BUILD_CRON: string = '*/1 * * * *';
+  DATA_EXPORT_BUILD_CRON: string = '*/5 * * * *';
 
   @IsOptional()
   @IsString()
@@ -337,11 +337,11 @@ export class EnvironmentVariables {
       message: 'DATA_EXPORT_CLEANUP_CRON must be a 5-field cron expression',
     },
   )
-  DATA_EXPORT_CLEANUP_CRON: string = '*/15 * * * *';
+  DATA_EXPORT_CLEANUP_CRON: string = '0 * * * *';
 
   @IsUrl(FRONTEND_URL_OPTIONS)
   DATA_EXPORT_DOWNLOAD_URL: string =
-    'http://localhost:3000/api/v1/data-exports/download';
+    'http://localhost:5173/api/v1/data-exports/download';
 }
 
 export function validateEnv(
