@@ -311,7 +311,7 @@ export class EnvironmentVariables {
   @IsInt()
   @Min(1)
   @Max(10080)
-  DATA_EXPORT_TOKEN_TTL_MINUTES: number = 1440;
+  DATA_EXPORT_TOKEN_TTL_MINUTES: number = 10080;
 
   @Type(() => Number)
   @IsInt()
