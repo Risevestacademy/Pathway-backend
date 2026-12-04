@@ -23,13 +23,17 @@ import { RequestEmailChangeDto } from './dto/request-email-change.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { VerifyEmailChangeDto } from './dto/verify-email-change.dto';
 import { UserResponse } from './users.service';
+import { DataExportsService } from './data-exports.service';
 
 @ApiTags('Me - Settings - Account')
 @ApiBearerAuth()
 @Controller('me')
 @UseGuards(JwtAuthGuard)
 export class MeController {
-  constructor(private readonly settings: UserAccountSettingsService) {}
+  constructor(
+    private readonly settings: UserAccountSettingsService,
+    private readonly exports: DataExportsService,
+  ) {}
 
   @ApiOperation({ summary: "Change the signed-in user's password" })
   @ApiNoContentResponse({ description: 'Password changed' })
@@ -89,6 +93,6 @@ export class MeController {
   async requestDataExport(
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<void> {
-    await this.settings.requestDataExport(user.id);
+    await this.exports.requestDataExport(user.id);
   }
 }
