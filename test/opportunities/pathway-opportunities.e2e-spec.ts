@@ -185,11 +185,13 @@ describe('GET /me/opportunities?scope=pathway (e2e)', () => {
     const items = body as ListItem[];
 
     expect(items.map((item) => item.id)).toEqual([
+      ids.closed,
       ids.soon,
       ids.open,
       ids.rolling,
     ]);
     expect(items.map((item) => item.status)).toEqual([
+      'CLOSED',
       'CLOSING_SOON',
       'OPEN',
       'ROLLING',
@@ -226,15 +228,16 @@ describe('GET /me/opportunities?scope=pathway (e2e)', () => {
     ]);
   });
 
-  it.each([{}, { scope: 'saved' }, { scope: 'PATHWAY' }])(
-    'returns 400 in the standard validation format for %j',
-    async (query) => {
-      const { body } = await list(userA.accessToken, query).expect(400);
+  it.each<Record<string, string>>([
+    {},
+    { scope: 'saved' },
+    { scope: 'PATHWAY' },
+  ])('returns 400 in the standard validation format for %j', async (query) => {
+    const { body } = await list(userA.accessToken, query).expect(400);
 
-      expect(body.error).toBe('VALIDATION_ERROR');
-      expect(body.fields).toHaveProperty('scope');
-    },
-  );
+    expect(body.error).toBe('VALIDATION_ERROR');
+    expect(body.fields).toHaveProperty('scope');
+  });
 
   it('returns 400 for an unknown query parameter', async () => {
     await list(userA.accessToken, { scope: 'pathway', page: '2' }).expect(400);

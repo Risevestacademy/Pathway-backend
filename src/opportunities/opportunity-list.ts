@@ -11,21 +11,24 @@ import { deriveStatus } from './opportunities.rules';
 
 export const SUMMARY_MAX_LENGTH = 160;
 
-// Same condition as isVisible, run in the database
 export type OpportunityListFilter = Pick<
   GetOpportunitiesQueryDto,
   'type' | 'careerId' | 'excludeId' | 'search' | 'saved'
 > & {
   userId?: string;
+  includeClosed?: boolean;
 };
 
 export const buildOpportunityListWhere = (
   query: OpportunityListFilter,
   now: Date,
 ): Prisma.OpportunityWhereInput => {
-  const and: Prisma.OpportunityWhereInput[] = [
-    { OR: [{ deadlineUnknown: true }, { deadline: { gt: now } }] },
-  ];
+  const and: Prisma.OpportunityWhereInput[] = [];
+
+  // Public directory hides closed listings; personal scopes keep them.
+  if (!query.includeClosed) {
+    and.push({ OR: [{ deadlineUnknown: true }, { deadline: { gt: now } }] });
+  }
 
   if (query.search)
     and.push({
@@ -37,7 +40,7 @@ export const buildOpportunityListWhere = (
 
   return {
     verification: OpportunityVerification.VERIFIED,
-    AND: and,
+    ...(and.length > 0 && { AND: and }),
     ...(query.type && { type: query.type }),
     ...(query.careerId && { careers: { some: { careerId: query.careerId } } }),
     ...(query.excludeId && { id: { not: query.excludeId } }),

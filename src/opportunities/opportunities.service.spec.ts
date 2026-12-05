@@ -236,7 +236,10 @@ describe('OpportunitiesService', () => {
 
       expect(mockPathwaysService.getActivePathway).toHaveBeenCalledWith(userId);
       expect(mockPrismaService.opportunity.findMany).toHaveBeenCalledWith({
-        where: buildOpportunityListWhere({ careerId: 'career-1' }, now),
+        where: buildOpportunityListWhere(
+          { careerId: 'career-1', includeClosed: true },
+          now,
+        ),
         orderBy: OPPORTUNITY_LIST_ORDER_BY,
         select: OPPORTUNITY_LIST_SELECT,
       });

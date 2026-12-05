@@ -39,6 +39,7 @@ import { OpportunitiesService } from './opportunities.service';
 export class OpportunitiesController {
   constructor(private readonly opportunitiesService: OpportunitiesService) {}
 
+  @ApiBearerAuth()
   @ApiOperation({
     summary: 'List visible opportunities',
     description:
