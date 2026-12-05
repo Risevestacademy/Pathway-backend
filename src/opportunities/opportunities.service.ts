@@ -62,7 +62,7 @@ export class OpportunitiesService {
     const { career } = await this.pathwaysService.getActivePathway(userId);
     if (!career) return [];
 
-    return this.findListItems({ careerId: career.id });
+    return this.findListItems({ careerId: career.id, includeClosed: true });
   }
 
   private async findListItems(
@@ -74,7 +74,13 @@ export class OpportunitiesService {
     const select = buildOpportunityListSelect(filter.userId);
 
     const rows = await this.prisma.opportunity.findMany({
-      where: buildOpportunityListWhere(filter, now),
+      where: buildOpportunityListWhere(
+        {
+          ...filter,
+          includeClosed: filter.includeClosed ?? filter.saved === true,
+        },
+        now,
+      ),
       orderBy: OPPORTUNITY_LIST_ORDER_BY,
       ...page,
       select,
