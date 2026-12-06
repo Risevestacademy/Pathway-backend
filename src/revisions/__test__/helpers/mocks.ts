@@ -61,15 +61,21 @@ export const makeTxMock = () => ({
   },
   resource: {
     findUnique: jest.fn(),
+    create: jest.fn(),
     update: jest.fn(),
+    delete: jest.fn(),
   },
   skill: {
     findUnique: jest.fn(),
+    create: jest.fn(),
     update: jest.fn(),
+    delete: jest.fn(),
   },
   source: {
     findUnique: jest.fn(),
+    create: jest.fn(),
     update: jest.fn(),
+    delete: jest.fn(),
   },
   pathway: {
     findUnique: jest.fn(),

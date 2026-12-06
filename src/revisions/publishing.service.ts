@@ -928,6 +928,9 @@ export class PublishingService {
           rev.contentId,
           ctx,
         );
+        for (const [tempId, realId] of applyResult.createdIds) {
+          tempIdMap.set(tempId, realId);
+        }
 
         // 5. Bump Career.version per published revision, post-apply.
         //    A mid-loop failure rolls this back with the rest of the tx.

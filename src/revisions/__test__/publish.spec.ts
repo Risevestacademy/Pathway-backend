@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import { describe, expect, it } from '@jest/globals';
 import { DomainException } from '../../common';
 import {
@@ -8,9 +9,10 @@ import {
   Role,
 } from '../../generated/prisma/client';
 import type { PlanOperation } from '../envelope/strategy.types';
-import { m } from './helpers/strategy';
 import { sessionRow } from './helpers/mocks';
 import { usePublishingTestContext } from './helpers/setup';
+import { registerStrategy } from '../envelope/registry';
+import { m, makeFakeStrategy } from './helpers/strategy';
 
 describe('PublishingService › publish', () => {
   const ctx = usePublishingTestContext();
@@ -332,10 +334,12 @@ describe('PublishingService › publish', () => {
     );
   });
 
-  it("plans each revision with its session's career", async () => {
+  it("plans and applies each revision with its session's PlanContext", async () => {
     const { service, txMock, fakeCareerStrategy } = ctx();
     const session = sessionRow({
       status: RevisionStatus.APPROVED,
+      contextType: 'CAREER',
+      contextId: 'career-1',
       createdCareer: false,
     });
     lockTo(txMock, session);
@@ -354,11 +358,22 @@ describe('PublishingService › publish', () => {
 
     await service.publish('session-1', { id: 'actor-1', role: Role.EDITOR });
 
+    const expectedCtx = {
+      contextType: 'CAREER',
+      contextId: 'career-1',
+    };
     expect(fakeCareerStrategy.plan).toHaveBeenCalledWith(
       null,
       { title: 'x' },
       0,
-      { careerId: 'career-1' },
+      expectedCtx,
+    );
+    expect(fakeCareerStrategy.apply).toHaveBeenCalledWith(
+      txMock,
+      expect.any(Object),
+      null,
+      'career-1',
+      expectedCtx,
     );
   });
 
@@ -473,6 +488,118 @@ describe('PublishingService › publish', () => {
 
     expect(planCalls).toHaveLength(2);
     expect(planCalls[1].snapshot).toMatchObject({ parentId: 'real-1' });
+  });
+
+  it('rewrites parent FK temp IDs across multi-create revisions (PATHWAY -> PATHWAY_STAGE)', async () => {
+    const { service, txMock } = ctx();
+    const session = sessionRow({
+      status: RevisionStatus.APPROVED,
+      createdCareer: true,
+    });
+    lockTo(txMock, session);
+    txMock.career.findUnique.mockResolvedValue({
+      status: CareerStatus.PUBLISHED,
+      pathway: { _count: { steps: 1 } },
+    } as never);
+    seedRevisions(txMock, [
+      {
+        id: 'rev-pathway',
+        contentType: 'PATHWAY',
+        contentId: 'new-1',
+        baseVersion: 0,
+        snapshot: {
+          id: 'new-1',
+          careerId: 'career-1',
+          title: 'P',
+          description: null,
+        },
+      },
+      {
+        id: 'rev-stage',
+        contentType: 'PATHWAY_STAGE',
+        contentId: 'new-2',
+        baseVersion: 0,
+        snapshot: {
+          id: 'new-2',
+          pathwayId: 'new-1',
+          order: 1,
+          title: 'S',
+          description: null,
+        },
+      },
+    ]);
+    txMock.contentRevisionPublishEvent.count.mockResolvedValue(0);
+    txMock.career.update.mockResolvedValue({});
+    txMock.revisionSession.update.mockResolvedValue(session);
+    txMock.contentRevision.update.mockResolvedValue({});
+    txMock.contentRevisionPublishEvent.create.mockResolvedValue({});
+
+    let stagePlanSnapshot: unknown;
+
+    const fakePathway = makeFakeStrategy({
+      contentType: 'PATHWAY',
+      contentTypeLabel: 'Pathway',
+      sectionLabel: 'Pathway',
+      tempIdFields: [{ path: 'id', kind: 'scalar' }],
+      plan: jest.fn(() => ({
+        operations: [{ kind: 'create', section: 'pathway', entityId: 'new-1' }],
+        blockers: [],
+        advisories: [],
+        stale: false,
+      })),
+      apply: jest.fn(async () => ({
+        createdIds: new Map<string, string>([['new-1', 'real-pathway-id']]),
+      })),
+    });
+
+    const fakeStage = makeFakeStrategy({
+      contentType: 'PATHWAY_STAGE',
+      contentTypeLabel: 'Pathway Stage',
+      sectionLabel: 'Stages',
+      tempIdFields: [
+        { path: 'id', kind: 'scalar' },
+        { path: 'pathwayId', kind: 'scalar' },
+      ],
+      plan: jest.fn((_live, snapshot) => {
+        stagePlanSnapshot = snapshot;
+        return {
+          operations: [
+            { kind: 'create', section: 'stages', entityId: 'new-2' },
+          ],
+          blockers: [],
+          advisories: [],
+          stale: false,
+        };
+      }),
+      apply: jest.fn(async () => ({
+        createdIds: new Map<string, string>([['new-2', 'real-stage-id']]),
+      })),
+    });
+
+    for (const fake of [fakePathway, fakeStage]) {
+      try {
+        registerStrategy(fake);
+      } catch {
+        // already registered if test is re-run in watch mode
+      }
+    }
+
+    const result = await service.publish('session-1', {
+      id: 'actor-1',
+      role: Role.EDITOR,
+    });
+
+    expect(stagePlanSnapshot).toMatchObject({
+      id: 'new-2',
+      pathwayId: 'real-pathway-id',
+      order: 1,
+      title: 'S',
+      description: null,
+    });
+    expect(result.idMap).toEqual({
+      'new-1': 'real-pathway-id',
+      'new-2': 'real-stage-id',
+    });
   });
 
   it('locks each revision before applying it', async () => {

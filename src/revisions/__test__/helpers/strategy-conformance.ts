@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import type { Prisma } from '../../../generated/prisma/client';
 import type {
   ContentType,
+  PlanContext,
   RevisionPlan,
   RevisionStrategy,
   SectionChanges,
@@ -74,6 +75,18 @@ export interface ConformanceSeed<TSnapshot, TLive> {
    * never names the model.
    */
   seedLive(tx: TxMock, live: TLive | null): void;
+
+  /** A create snapshot: id is new-N, parent FK set, required fields filled. */
+  createSnapshot?(): TSnapshot;
+
+  /** A delete snapshot: { id: <real id>, deleted: true }. */
+  deleteSnapshot?(live: TLive): TSnapshot;
+
+  /** A mock tx for create: tx.<model>.create resolves { id: 'real-1' }. */
+  makeCreateTx?(): TxMock;
+
+  /** A mock tx for delete: tx.<model>.delete resolves {}. */
+  makeDeleteTx?(): TxMock;
 }
 
 /** Cast a `TxMock` to the strategy's `Prisma.TransactionClient` param. */
@@ -233,6 +246,93 @@ export function runStrategyConformanceTests<TSnapshot, TLive>(options: {
         ).resolves.toBeUndefined();
       });
     });
+
+    // ── create (conditional) ───────────────────────────────────────
+    if (seed.createSnapshot) {
+      const createSnapshot = seed.createSnapshot;
+
+      describe('create', () => {
+        const ctx: PlanContext = {
+          contextType: 'CAREER',
+          contextId: 'conformance-context-id',
+        };
+
+        it('declares { path: "id", kind: "scalar" } in tempIdFields', () => {
+          expect(strategy.tempIdFields).toContainEqual({
+            path: 'id',
+            kind: 'scalar',
+          });
+        });
+
+        it('plan emits a single create op when live is null', () => {
+          const snapshot = createSnapshot() as Record<string, unknown>;
+          const plan = strategy.plan(null, snapshot as TSnapshot, 0, ctx);
+          expect(plan.blockers).toEqual([]);
+          expect(plan.operations).toHaveLength(1);
+          const [op] = plan.operations;
+          expect(op.kind).toBe('create');
+          expect(typeof op.section).toBe('string');
+          expect(op.section.length).toBeGreaterThan(0);
+          expect(op.entityId).toBe(snapshot.id);
+        });
+
+        it('apply returns createdIds mapping tempId to created real id', async () => {
+          const snapshot = createSnapshot() as Record<string, unknown>;
+          const tempId = String(snapshot.id);
+          const plan = strategy.plan(null, snapshot as TSnapshot, 0, ctx);
+          const tx = seed.makeCreateTx ? seed.makeCreateTx() : seed.makeTx();
+          const result = await strategy.apply(
+            asTx(tx),
+            plan,
+            null,
+            tempId,
+            ctx,
+          );
+          expect(result.createdIds.get(tempId)).toBe('real-1');
+        });
+      });
+    }
+
+    // ── delete (conditional) ───────────────────────────────────────
+    if (seed.deleteSnapshot) {
+      const deleteSnapshot = seed.deleteSnapshot;
+
+      describe('delete', () => {
+        const ctx: PlanContext = {
+          contextType: 'CAREER',
+          contextId: 'conformance-context-id',
+        };
+
+        it('plan emits a single delete op when snapshot marks deleted', () => {
+          const base = seed.validSnapshot();
+          const live = seed.liveMatching(base) as Record<string, unknown>;
+          const delSnap = deleteSnapshot(live as TLive);
+          const plan = strategy.plan(live as TLive, delSnap, 0, ctx);
+          expect(plan.blockers).toEqual([]);
+          expect(plan.operations).toHaveLength(1);
+          const [op] = plan.operations;
+          expect(op.kind).toBe('delete');
+          expect(op.entityId).toBe(live.id);
+        });
+
+        it('apply returns empty createdIds for delete', async () => {
+          const base = seed.validSnapshot();
+          const live = seed.liveMatching(base) as Record<string, unknown>;
+          const realId = String(live.id);
+          const delSnap = deleteSnapshot(live as TLive);
+          const plan = strategy.plan(live as TLive, delSnap, 0, ctx);
+          const tx = seed.makeDeleteTx ? seed.makeDeleteTx() : seed.makeTx();
+          const result = await strategy.apply(
+            asTx(tx),
+            plan,
+            live as TLive,
+            realId,
+            ctx,
+          );
+          expect(result.createdIds.size).toBe(0);
+        });
+      });
+    }
 
     // ── isStale ────────────────────────────────────────────────────
     describe('isStale', () => {

@@ -50,7 +50,7 @@ const liveFromSnapshot = (s: ResourceSnapshot): LiveResourceForPlan => ({
 
 const resourceSeed: ConformanceSeed<ResourceSnapshot, LiveResourceForPlan> = {
   contentId: 'resource-1',
-  validSnapshot: () => baseSnapshot(),
+  validSnapshot: () => ({ ...baseSnapshot(), id: 'resource-1' }),
   invalidSnapshot: () => ({ ...baseSnapshot(), title: '' }),
   liveMatching: (snapshot) => liveFromSnapshot(snapshot),
   liveWithOneFieldChanged: (snapshot) => ({
@@ -60,6 +60,25 @@ const resourceSeed: ConformanceSeed<ResourceSnapshot, LiveResourceForPlan> = {
   makeTx: () => makeTxMock(),
   seedLive: (t, live) => {
     t.resource.findUnique.mockResolvedValue(live as never);
+  },
+  createSnapshot: () => ({
+    ...baseSnapshot(),
+    id: 'new-1',
+  }),
+  deleteSnapshot: (live) => ({
+    ...baseSnapshot(),
+    id: live.id,
+    deleted: true,
+  }),
+  makeCreateTx: () => {
+    const t = makeTxMock();
+    t.resource.create.mockResolvedValue({ id: 'real-1' } as never);
+    return t;
+  },
+  makeDeleteTx: () => {
+    const t = makeTxMock();
+    t.resource.delete.mockResolvedValue({} as never);
+    return t;
   },
 };
 
@@ -167,6 +186,17 @@ describe('ResourceRevisionStrategy', () => {
           ...baseSnapshot(),
           certificationCost: '45000',
           certificationCurrency: 'NGN',
+        }),
+      ).toEqual([]);
+    });
+
+    it('accepts a delete snapshot without checking fields', () => {
+      expect(
+        strategy.validate({
+          ...baseSnapshot(),
+          title: '',
+          id: 'resource-1',
+          deleted: true,
         }),
       ).toEqual([]);
     });
@@ -316,6 +346,82 @@ describe('ResourceRevisionStrategy', () => {
         'status',
       ]);
     });
+
+    it('emits a create op when live is null and snapshot.id is a temp ID', () => {
+      const snap = { ...baseSnapshot(), id: 'new-1' };
+      const plan = strategy.plan(null, snap, 0);
+      expect(plan.blockers).toEqual([]);
+      expect(plan.operations).toEqual([
+        {
+          kind: 'create',
+          section: 'resources',
+          entityId: 'new-1',
+          after: snap,
+        },
+      ]);
+    });
+
+    it('emits MISSING_RESOURCE_FIELD on create when a required field is empty', () => {
+      const snap = { ...baseSnapshot(), id: 'new-1', title: '' };
+      const plan = strategy.plan(null, snap, 0);
+      expect(plan.operations).toEqual([]);
+      expect(plan.blockers).toEqual([
+        {
+          code: 'MISSING_RESOURCE_FIELD',
+          message: 'Resource field "title" is required',
+          section: 'resources',
+          entityId: 'new-1',
+        },
+      ]);
+    });
+
+    it('emits RESOURCE_TEMP_ID_WITH_LIVE_ROW when a temp ID has a live row', () => {
+      const snap = { ...baseSnapshot(), id: 'new-1' };
+      const plan = strategy.plan(live, snap, 0);
+      expect(plan.operations).toEqual([]);
+      expect(plan.blockers).toEqual([
+        {
+          code: 'RESOURCE_TEMP_ID_WITH_LIVE_ROW',
+          message: 'A temp-id resource must not have a live row',
+          section: 'resources',
+          entityId: 'new-1',
+        },
+      ]);
+    });
+
+    it('emits a delete op when snapshot.deleted is true and live exists', () => {
+      const plan = strategy.plan(
+        live,
+        { ...baseSnapshot(), id: live.id, deleted: true },
+        0,
+      );
+      expect(plan.blockers).toEqual([]);
+      expect(plan.operations).toEqual([
+        {
+          kind: 'delete',
+          section: 'resources',
+          entityId: 'resource-1',
+          before: live,
+        },
+      ]);
+    });
+
+    it('blocks delete with RESOURCE_NOT_FOUND when live is null', () => {
+      const plan = strategy.plan(
+        null,
+        { ...baseSnapshot(), id: 'missing-id', deleted: true },
+        0,
+      );
+      expect(plan.operations).toEqual([]);
+      expect(plan.blockers).toEqual([
+        {
+          code: 'RESOURCE_NOT_FOUND',
+          message: 'Cannot delete a resource that does not exist',
+          section: 'resources',
+          entityId: 'missing-id',
+        },
+      ]);
+    });
   });
 
   describe('diff', () => {
@@ -391,8 +497,8 @@ describe('ResourceRevisionStrategy', () => {
     });
   });
 
-  it('declares no temp-id fields and touches no nested roots', () => {
-    expect(strategy.tempIdFields).toEqual([]);
+  it('declares id in tempIdFields and touches no nested roots', () => {
+    expect(strategy.tempIdFields).toEqual([{ path: 'id', kind: 'scalar' }]);
     expect(
       strategy.nestedRootsTouched({
         operations: [],
@@ -401,5 +507,59 @@ describe('ResourceRevisionStrategy', () => {
         stale: false,
       }),
     ).toEqual([]);
+  });
+
+  it('renders a create op into added', async () => {
+    const snap = {
+      ...baseSnapshot(),
+      id: 'new-1',
+      title: 'Brand New Resource',
+    };
+    const plan = strategy.plan(null, snap, 0);
+    const sections = await strategy.diff(plan, snap, {
+      revisionId: 'revision-1',
+      baseVersion: 0,
+      liveVersion: 0,
+      sessionId: 'session-1',
+    });
+
+    expect(sections).toEqual([
+      {
+        section: 'resources',
+        contentType: 'RESOURCE',
+        changed: [],
+        added: [{ id: 'new-1', title: 'Brand New Resource' }],
+        removed: [],
+        moved: [],
+      },
+    ]);
+  });
+
+  it('renders a delete op into removed using live title', async () => {
+    const live = liveFromSnapshot(baseSnapshot());
+    const snap = {
+      ...baseSnapshot(),
+      title: '',
+      id: 'resource-1',
+      deleted: true,
+    };
+    const plan = strategy.plan(live, snap, 0);
+    const sections = await strategy.diff(plan, snap, {
+      revisionId: 'revision-1',
+      baseVersion: 0,
+      liveVersion: 0,
+      sessionId: 'session-1',
+    });
+
+    expect(sections).toEqual([
+      {
+        section: 'resources',
+        contentType: 'RESOURCE',
+        changed: [],
+        added: [],
+        removed: [{ id: 'resource-1', title: 'Intro to Wiring' }],
+        moved: [],
+      },
+    ]);
   });
 });
