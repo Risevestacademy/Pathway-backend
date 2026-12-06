@@ -88,6 +88,7 @@ export class PathwayRevisionStrategy implements RevisionStrategy<PathwaySnapshot
     plan: RevisionPlan,
     _live: LivePathwayForPlan | null,
     contentId: string,
+    _ctx?: PlanContext,
   ): Promise<ApplyResult> {
     return applyPathwayPlan(tx, plan, contentId);
   }

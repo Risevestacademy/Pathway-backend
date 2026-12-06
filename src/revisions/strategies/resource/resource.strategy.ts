@@ -3,6 +3,7 @@ import type {
   ApplyResult,
   ContentRef,
   DiffContext,
+  PlanContext,
   RevisionPlan,
   RevisionStrategy,
   SectionChanges,
@@ -43,6 +44,7 @@ export class ResourceRevisionStrategy implements RevisionStrategy<ResourceSnapsh
     live: LiveResourceForPlan | null,
     snapshot: ResourceSnapshot,
     _baseVersion: number,
+    _ctx?: PlanContext,
   ): RevisionPlan {
     if (!live) {
       return {
@@ -81,6 +83,7 @@ export class ResourceRevisionStrategy implements RevisionStrategy<ResourceSnapsh
     plan: RevisionPlan,
     _live: LiveResourceForPlan | null,
     contentId: string,
+    _ctx?: PlanContext,
   ): Promise<ApplyResult> {
     return applyResourcePlan(tx, plan, contentId);
   }

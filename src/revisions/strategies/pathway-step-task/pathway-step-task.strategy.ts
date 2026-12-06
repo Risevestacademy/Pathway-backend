@@ -3,6 +3,7 @@ import type {
   ApplyResult,
   ContentRef,
   DiffContext,
+  PlanContext,
   RevisionPlan,
   RevisionStrategy,
   SectionChanges,
@@ -55,6 +56,7 @@ export class PathwayStepTaskRevisionStrategy implements RevisionStrategy<Pathway
     live: LivePathwayStepTaskForPlan | null,
     snapshot: PathwayStepTaskSnapshot,
     _baseVersion: number,
+    _ctx?: PlanContext,
   ): RevisionPlan {
     if (!live) {
       return {
@@ -93,6 +95,7 @@ export class PathwayStepTaskRevisionStrategy implements RevisionStrategy<Pathway
     plan: RevisionPlan,
     _live: LivePathwayStepTaskForPlan | null,
     contentId: string,
+    _ctx?: PlanContext,
   ): Promise<ApplyResult> {
     return applyTaskPlan(tx, plan, contentId);
   }

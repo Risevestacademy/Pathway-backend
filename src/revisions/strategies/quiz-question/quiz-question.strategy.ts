@@ -3,6 +3,7 @@ import type {
   ApplyResult,
   ContentRef,
   DiffContext,
+  PlanContext,
   RevisionPlan,
   RevisionStrategy,
   SectionChanges,
@@ -59,6 +60,7 @@ export class QuizQuestionRevisionStrategy implements RevisionStrategy<QuizQuesti
     live: LiveQuizQuestionForPlan | null,
     snapshot: QuizQuestionSnapshot,
     _baseVersion: number,
+    _ctx?: PlanContext,
   ): RevisionPlan {
     if (!live) {
       return {
@@ -97,6 +99,7 @@ export class QuizQuestionRevisionStrategy implements RevisionStrategy<QuizQuesti
     plan: RevisionPlan,
     _live: LiveQuizQuestionForPlan | null,
     contentId: string,
+    _ctx?: PlanContext,
   ): Promise<ApplyResult> {
     return applyQuizQuestionPlan(tx, plan, contentId);
   }

@@ -40,7 +40,10 @@ export function buildPathwayPlan(args: {
   // @unique). The session was opened for a career, so a live row that points
   // at a different one means the session and the row have drifted apart.
   // careerId is never compared or written; this only blocks.
-  if (args.context && args.live.careerId !== args.context.careerId) {
+  if (
+    args.context?.contextType === 'CAREER' &&
+    args.live.careerId !== args.context.contextId
+  ) {
     blockers.push({
       code: 'PATHWAY_CAREER_MISMATCH',
       message:

@@ -3,6 +3,7 @@ import type {
   ApplyResult,
   ContentRef,
   DiffContext,
+  PlanContext,
   RevisionPlan,
   RevisionStrategy,
   SectionChanges,
@@ -43,6 +44,7 @@ export class SkillRevisionStrategy implements RevisionStrategy<SkillSnapshot> {
     live: LiveSkillForPlan | null,
     snapshot: SkillSnapshot,
     _baseVersion: number,
+    _ctx?: PlanContext,
   ): RevisionPlan {
     if (!live) {
       return {
@@ -81,6 +83,7 @@ export class SkillRevisionStrategy implements RevisionStrategy<SkillSnapshot> {
     plan: RevisionPlan,
     _live: LiveSkillForPlan | null,
     contentId: string,
+    _ctx?: PlanContext,
   ): Promise<ApplyResult> {
     return applySkillPlan(tx, plan, contentId);
   }

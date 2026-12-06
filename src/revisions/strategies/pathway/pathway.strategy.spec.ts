@@ -132,14 +132,16 @@ describe('PathwayRevisionStrategy', () => {
 
     it('raises no blocker when the live career matches the session career', () => {
       const plan = strategy.plan(live, baseSnapshot(), 0, {
-        careerId: 'career-1',
+        contextType: 'CAREER',
+        contextId: 'career-1',
       });
       expect(plan.blockers).toEqual([]);
     });
 
     it('blocks when the live pathway belongs to another career', () => {
       const plan = strategy.plan(live, baseSnapshot(), 0, {
-        careerId: 'career-2',
+        contextType: 'CAREER',
+        contextId: 'career-2',
       });
       expect(plan.blockers).toEqual([
         expect.objectContaining({

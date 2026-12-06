@@ -11,6 +11,7 @@ import type {
   ApplyResult,
   ContentRef,
   DiffContext,
+  PlanContext,
   RevisionPlan,
   RevisionStrategy,
   SectionChanges,
@@ -107,8 +108,9 @@ export class CareerRevisionStrategy implements RevisionStrategy<CareerSnapshot> 
   async apply(
     tx: Prisma.TransactionClient,
     plan: RevisionPlan,
-    _live: LiveCareerForPlan | null,
+    live: unknown | null,
     contentId: string,
+    _ctx?: PlanContext,
   ): Promise<ApplyResult> {
     return applyCareerPlan(tx, plan, contentId);
   }

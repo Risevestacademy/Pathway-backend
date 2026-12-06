@@ -3,6 +3,7 @@ import type {
   ApplyResult,
   ContentRef,
   DiffContext,
+  PlanContext,
   RevisionPlan,
   RevisionStrategy,
   SectionChanges,
@@ -52,6 +53,7 @@ export class PathwayStageRevisionStrategy implements RevisionStrategy<PathwaySta
     live: LivePathwayStageForPlan | null,
     snapshot: PathwayStageSnapshot,
     _baseVersion: number,
+    _ctx?: PlanContext,
   ): RevisionPlan {
     if (!live) {
       return {
@@ -90,6 +92,7 @@ export class PathwayStageRevisionStrategy implements RevisionStrategy<PathwaySta
     plan: RevisionPlan,
     _live: LivePathwayStageForPlan | null,
     contentId: string,
+    _ctx?: PlanContext,
   ): Promise<ApplyResult> {
     return applyStagePlan(tx, plan, contentId);
   }

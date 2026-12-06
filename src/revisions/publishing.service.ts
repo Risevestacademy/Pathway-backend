@@ -25,6 +25,7 @@ import { rewriteTempIds } from './envelope/temp-id';
 import { withoutAnswerKeys } from './envelope/snapshot-redaction';
 import type {
   PlanBlocker,
+  PlanContext,
   RevisionPlan,
   SectionChanges,
 } from './envelope/strategy.types';
@@ -483,7 +484,8 @@ export class PublishingService {
         const strategy = getStrategy(rev.contentType);
         const live = await strategy.loadLive(tx, rev.contentId);
         const plan = strategy.plan(live, rev.snapshot, rev.baseVersion, {
-          careerId: rev.careerId,
+          contextType: session.contextType,
+          contextId: session.contextId,
         });
         for (const b of plan.blockers) {
           blockers.push({
@@ -603,7 +605,8 @@ export class PublishingService {
         const strategy = getStrategy(rev.contentType);
         const live = await strategy.loadLive(tx, rev.contentId);
         const plan = strategy.plan(live, rev.snapshot, rev.baseVersion, {
-          careerId: rev.careerId,
+          contextType: session.contextType,
+          contextId: session.contextId,
         });
         const current = await currentVersion(
           tx,
@@ -897,13 +900,18 @@ export class PublishingService {
           tempIdMap,
         );
 
+        const ctx: PlanContext = {
+          contextType: session.contextType,
+          contextId: session.contextId,
+        };
+
         // 2. Load + plan.
         const live = await strategy.loadLive(tx, rev.contentId);
         const plan: RevisionPlan = strategy.plan(
           live,
           rewrittenSnapshot,
           rev.baseVersion,
-          { careerId: rev.careerId },
+          ctx,
         );
         if (plan.blockers.length > 0) {
           this.throwSessionFailure('PLAN_BLOCKED', sessionId, {
@@ -913,10 +921,13 @@ export class PublishingService {
         if (plan.operations.some(isRoadmapChange)) roadmapChanged = true;
 
         // 4. Apply.
-        const applyResult = await strategy.apply(tx, plan, live, rev.contentId);
-        for (const [tempId, realId] of applyResult.createdIds) {
-          tempIdMap.set(tempId, realId);
-        }
+        const applyResult = await strategy.apply(
+          tx,
+          plan,
+          live,
+          rev.contentId,
+          ctx,
+        );
 
         // 5. Bump Career.version per published revision, post-apply.
         //    A mid-loop failure rolls this back with the rest of the tx.

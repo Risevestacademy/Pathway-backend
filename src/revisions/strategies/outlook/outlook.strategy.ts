@@ -65,7 +65,8 @@ export class OutlookRevisionStrategy implements RevisionStrategy<OutlookSnapshot
     const built = buildOutlookPlan({
       live,
       snapshot,
-      careerId: context?.careerId,
+      careerId:
+        context?.contextType === 'CAREER' ? context.contextId : undefined,
     });
     return {
       operations: built.operations,
@@ -88,6 +89,7 @@ export class OutlookRevisionStrategy implements RevisionStrategy<OutlookSnapshot
     plan: RevisionPlan,
     _live: LiveOutlookForPlan | null,
     contentId: string,
+    _ctx?: PlanContext,
   ): Promise<ApplyResult> {
     return applyOutlookPlan(tx, plan, contentId);
   }

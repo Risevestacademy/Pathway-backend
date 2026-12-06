@@ -206,7 +206,8 @@ describe('OutlookRevisionStrategy', () => {
 
     it("blocks when the row belongs to another career than the session's", () => {
       const plan = strategy.plan(live, baseSnapshot(), 0, {
-        careerId: 'career-2',
+        contextType: 'CAREER',
+        contextId: 'career-2',
       });
       expect(plan.blockers).toEqual([
         {
@@ -220,7 +221,8 @@ describe('OutlookRevisionStrategy', () => {
 
     it("does not block when the row belongs to the session's career", () => {
       const plan = strategy.plan(live, baseSnapshot(), 0, {
-        careerId: 'career-1',
+        contextType: 'CAREER',
+        contextId: 'career-1',
       });
       expect(plan.blockers).toEqual([]);
     });
