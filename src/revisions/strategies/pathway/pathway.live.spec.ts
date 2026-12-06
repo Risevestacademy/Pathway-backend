@@ -7,15 +7,29 @@ const asTx = (t: TxMock): Prisma.TransactionClient =>
   t as unknown as Prisma.TransactionClient;
 
 describe('loadLivePathway', () => {
-  it('queries the Pathway row by id with no include', async () => {
+  it('queries the Pathway row by id with stage count', async () => {
     const t = makeTxMock();
-    t.pathway.findUnique.mockResolvedValue({ id: 'pathway-1' } as never);
+    t.pathway.findUnique.mockResolvedValue({
+      id: 'pathway-1',
+      careerId: 'career-1',
+      title: 'Become an Electrician',
+      description: null,
+      _count: { stages: 2 },
+    } as never);
 
-    await loadLivePathway(asTx(t), 'pathway-1');
+    const live = await loadLivePathway(asTx(t), 'pathway-1');
 
     expect(t.pathway.findUnique).toHaveBeenCalledTimes(1);
     expect(t.pathway.findUnique).toHaveBeenCalledWith({
       where: { id: 'pathway-1' },
+      include: { _count: { select: { stages: true } } },
+    });
+    expect(live).toEqual({
+      id: 'pathway-1',
+      careerId: 'career-1',
+      title: 'Become an Electrician',
+      description: null,
+      stageCount: 2,
     });
   });
 

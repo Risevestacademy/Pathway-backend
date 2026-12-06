@@ -16,14 +16,19 @@ const baseSnapshot = (): PathwaySnapshot => ({
 
 const liveFromSnapshot = (s: PathwaySnapshot): LivePathwayForPlan => ({
   id: 'pathway-1',
-  careerId: 'career-1',
+  careerId: s.careerId ?? 'career-1',
   title: s.title,
   description: s.description,
+  stageCount: 0,
 });
 
 const pathwaySeed: ConformanceSeed<PathwaySnapshot, LivePathwayForPlan> = {
   contentId: 'pathway-1',
-  validSnapshot: () => baseSnapshot(),
+  validSnapshot: () => ({
+    ...baseSnapshot(),
+    id: 'pathway-1',
+    careerId: 'conformance-context-id',
+  }),
   invalidSnapshot: () => ({ ...baseSnapshot(), title: '' }),
   liveMatching: (snapshot) => liveFromSnapshot(snapshot),
   liveWithOneFieldChanged: (snapshot) => ({
@@ -32,7 +37,37 @@ const pathwaySeed: ConformanceSeed<PathwaySnapshot, LivePathwayForPlan> = {
   }),
   makeTx: () => makeTxMock(),
   seedLive: (t, live) => {
-    t.pathway.findUnique.mockResolvedValue(live as never);
+    if (!live) {
+      t.pathway.findUnique.mockResolvedValue(null as never);
+      return;
+    }
+    t.pathway.findUnique.mockResolvedValue({
+      id: live.id,
+      careerId: live.careerId,
+      title: live.title,
+      description: live.description,
+      _count: { stages: live.stageCount },
+    } as never);
+  },
+  createSnapshot: () => ({
+    ...baseSnapshot(),
+    id: 'new-1',
+    careerId: 'conformance-context-id',
+  }),
+  deleteSnapshot: (live) => ({
+    ...baseSnapshot(),
+    id: live.id,
+    deleted: true,
+  }),
+  makeCreateTx: () => {
+    const t = makeTxMock();
+    t.pathway.create.mockResolvedValue({ id: 'real-1' } as never);
+    return t;
+  },
+  makeDeleteTx: () => {
+    const t = makeTxMock();
+    t.pathway.delete.mockResolvedValue({} as never);
+    return t;
   },
 };
 
@@ -79,6 +114,17 @@ describe('PathwayRevisionStrategy', () => {
     it('accepts a null description', () => {
       expect(
         strategy.validate({ ...baseSnapshot(), description: null }),
+      ).toEqual([]);
+    });
+
+    it('accepts a delete snapshot without checking fields', () => {
+      expect(
+        strategy.validate({
+          ...baseSnapshot(),
+          title: '',
+          id: 'pathway-1',
+          deleted: true,
+        }),
       ).toEqual([]);
     });
   });
@@ -153,12 +199,105 @@ describe('PathwayRevisionStrategy', () => {
       expect(plan.operations).toEqual([]);
     });
 
-    it('never plans a careerId change, even if the snapshot carries one', () => {
+    it('blocks with PARENT_IMMUTABLE if the snapshot changes careerId', () => {
       const snapshot = {
         ...baseSnapshot(),
         careerId: 'career-9',
-      } as unknown as PathwaySnapshot;
-      expect(strategy.plan(live, snapshot, 0).operations).toEqual([]);
+      };
+      const plan = strategy.plan(live, snapshot, 0);
+      expect(plan.operations).toEqual([]);
+      expect(plan.blockers).toEqual([
+        {
+          code: 'PARENT_IMMUTABLE',
+          message: 'A pathway cannot be moved to a different career',
+          section: 'pathway',
+          entityId: 'pathway-1',
+        },
+      ]);
+    });
+
+    it('emits a create op when snapshot has a temp ID and explicit careerId', () => {
+      const snap = {
+        ...baseSnapshot(),
+        id: 'new-1',
+        careerId: 'career-1',
+      };
+      const plan = strategy.plan(null, snap, 0);
+      expect(plan.blockers).toEqual([]);
+      expect(plan.operations).toEqual([
+        {
+          kind: 'create',
+          section: 'pathway',
+          entityId: 'new-1',
+          after: snap,
+        },
+      ]);
+    });
+
+    it('emits a create op using careerId from session context when omitted in snapshot', () => {
+      const snap = { ...baseSnapshot(), id: 'new-1' };
+      const plan = strategy.plan(null, snap, 0, {
+        contextType: 'CAREER',
+        contextId: 'career-1',
+      });
+      expect(plan.blockers).toEqual([]);
+      expect(plan.operations).toEqual([
+        {
+          kind: 'create',
+          section: 'pathway',
+          entityId: 'new-1',
+          after: snap,
+        },
+      ]);
+    });
+
+    it('blocks create with MISSING_PARENT when neither snapshot nor context supplies careerId', () => {
+      const snap = { ...baseSnapshot(), id: 'new-1' };
+      const plan = strategy.plan(null, snap, 0);
+      expect(plan.operations).toEqual([]);
+      expect(plan.blockers).toEqual([
+        {
+          code: 'MISSING_PARENT',
+          message: 'A new pathway requires a careerId',
+          section: 'pathway',
+          entityId: 'new-1',
+        },
+      ]);
+    });
+
+    it('blocks delete with PATHWAY_HAS_STAGES when stageCount > 0', () => {
+      const plan = strategy.plan(
+        { ...live, stageCount: 2 },
+        { ...baseSnapshot(), id: live.id, deleted: true },
+        0,
+      );
+      expect(plan.operations).toEqual([]);
+      expect(plan.blockers).toEqual([
+        {
+          code: 'PATHWAY_HAS_STAGES',
+          message: 'Cannot delete a pathway with 2 stage(s); delete them first',
+          section: 'pathway',
+          entityId: 'pathway-1',
+          entityTitle: 'Become an Electrician',
+        },
+      ]);
+    });
+
+    it('emits a delete op when stageCount is 0', () => {
+      const plan = strategy.plan(
+        { ...live, stageCount: 0 },
+        { ...baseSnapshot(), id: live.id, deleted: true },
+        0,
+      );
+      expect(plan.blockers).toEqual([]);
+      expect(plan.operations).toEqual([
+        {
+          kind: 'delete',
+          section: 'pathway',
+          entityId: 'pathway-1',
+          before: { ...live, stageCount: 0 },
+        },
+      ]);
     });
   });
 
@@ -222,8 +361,11 @@ describe('PathwayRevisionStrategy', () => {
     });
   });
 
-  it('declares no temp-id fields and touches no nested roots', () => {
-    expect(strategy.tempIdFields).toEqual([]);
+  it('declares temp-id fields for id and careerId and touches no nested roots', () => {
+    expect(strategy.tempIdFields).toEqual([
+      { path: 'id', kind: 'scalar' },
+      { path: 'careerId', kind: 'scalar' },
+    ]);
     expect(strategy.nestedRootsTouched(emptyPlan)).toEqual([]);
   });
 });

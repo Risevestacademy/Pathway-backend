@@ -11,6 +11,16 @@ export type PathwaySnapshot = {
   schemaVersion: typeof PATHWAY_SNAPSHOT_SCHEMA_VERSION;
   title: string;
   description: string | null;
+  /** Present on a create: the temp ID (new-N). Absent on an update. */
+  id?: string;
+  /**
+   * The parent career FK. Present on a create (a real UUID, or omitted to
+   * fall back to ctx.contextId). On an update, must match live.careerId or
+   * the plan blocks it.
+   */
+  careerId?: string;
+  /** Present on a delete: true. Absent otherwise. */
+  deleted?: boolean;
 };
 
 /**
@@ -20,4 +30,6 @@ export type PathwaySnapshot = {
 export type LivePathwayForPlan = Pick<
   Pathway,
   'id' | 'careerId' | 'title' | 'description'
->;
+> & {
+  stageCount: number;
+};

@@ -28,7 +28,10 @@ export class PathwayRevisionStrategy implements RevisionStrategy<PathwaySnapshot
   readonly contentTypeLabel = 'Pathway';
   readonly sectionLabel = 'Pathway';
   readonly fieldLabels = PATHWAY_STRATEGY_FIELD_LABELS;
-  readonly tempIdFields: readonly TempIdField[] = [];
+  readonly tempIdFields: readonly TempIdField[] = [
+    { path: 'id', kind: 'scalar' },
+    { path: 'careerId', kind: 'scalar' },
+  ];
 
   validate(snapshot: PathwaySnapshot): string[] {
     return findSnapshotProblems(snapshot);
@@ -44,29 +47,20 @@ export class PathwayRevisionStrategy implements RevisionStrategy<PathwaySnapshot
   async lock(tx: Prisma.TransactionClient, contentId: string): Promise<void> {
     await lockPathway(tx, contentId);
   }
-
   plan(
     live: LivePathwayForPlan | null,
     snapshot: PathwaySnapshot,
     _baseVersion: number,
     context?: PlanContext,
   ): RevisionPlan {
-    if (!live) {
-      return {
-        operations: [],
-        blockers: [
-          {
-            code: 'PATHWAY_NOT_FOUND',
-            message: 'Pathway not found',
-            section: 'pathway',
-          },
-        ],
-        advisories: [],
-        stale: false,
-      };
-    }
-
-    const built = buildPathwayPlan({ live, snapshot, context });
+    const careerIdFromCtx =
+      context?.contextType === 'CAREER' ? context.contextId : undefined;
+    const built = buildPathwayPlan({
+      live,
+      snapshot,
+      context,
+      careerIdFromCtx,
+    });
     return {
       operations: built.operations,
       blockers: built.blockers,
@@ -90,7 +84,7 @@ export class PathwayRevisionStrategy implements RevisionStrategy<PathwaySnapshot
     contentId: string,
     _ctx?: PlanContext,
   ): Promise<ApplyResult> {
-    return applyPathwayPlan(tx, plan, contentId);
+    return applyPathwayPlan(tx, plan, contentId, _ctx);
   }
 
   isStale(baseVersion: number, currentVersion: number): boolean {
