@@ -23,7 +23,9 @@ export class SkillRevisionStrategy implements RevisionStrategy<SkillSnapshot> {
   readonly contentTypeLabel = 'Skill';
   readonly sectionLabel = 'Skills';
   readonly fieldLabels = SKILL_STRATEGY_FIELD_LABELS;
-  readonly tempIdFields: readonly TempIdField[] = [];
+  readonly tempIdFields: readonly TempIdField[] = [
+    { path: 'id', kind: 'scalar' },
+  ];
 
   validate(snapshot: SkillSnapshot): string[] {
     return findSnapshotProblems(snapshot);
@@ -46,21 +48,6 @@ export class SkillRevisionStrategy implements RevisionStrategy<SkillSnapshot> {
     _baseVersion: number,
     _ctx?: PlanContext,
   ): RevisionPlan {
-    if (!live) {
-      return {
-        operations: [],
-        blockers: [
-          {
-            code: 'SKILL_NOT_FOUND',
-            message: 'Skill not found',
-            section: 'skills',
-          },
-        ],
-        advisories: [],
-        stale: false,
-      };
-    }
-
     const built = buildSkillPlan({ live, snapshot });
     return {
       operations: built.operations,
@@ -85,7 +72,7 @@ export class SkillRevisionStrategy implements RevisionStrategy<SkillSnapshot> {
     contentId: string,
     _ctx?: PlanContext,
   ): Promise<ApplyResult> {
-    return applySkillPlan(tx, plan, contentId);
+    return applySkillPlan(tx, plan, contentId, _ctx);
   }
 
   isStale(baseVersion: number, currentVersion: number): boolean {
