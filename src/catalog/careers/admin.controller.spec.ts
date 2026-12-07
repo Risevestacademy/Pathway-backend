@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { AuthenticatedUser } from '../../common';
-import { CareerStatus } from '../../generated/prisma/client';
+import { CareerStatus, Role } from '../../generated/prisma/client';
 import { AdminCareersController } from './admin.controller';
 import { CareersService } from './careers.service';
 import type { DeleteCareerResponseDto } from './dto/delete-career-response.dto';
@@ -13,6 +13,12 @@ import type {
   AdminCareerListResponseDto,
 } from './dto/admin-career.dto';
 import { RetireCareerResponseDto } from './dto/retire-career-response.dto';
+import type {
+  CareerHistoryResponseDto,
+  GetCareerHistoryQueryDto,
+} from './dto/career-history.dto';
+import { ROLE_RANK } from '../../common';
+import { MIN_ROLE_KEY } from '../../common/decorators/min-role.decorator';
 
 describe('AdminCareersController', () => {
   let controller: AdminCareersController;
@@ -37,6 +43,13 @@ describe('AdminCareersController', () => {
     retireCareer:
       jest.fn<
         (id: string, actorUserId: string) => Promise<RetireCareerResponseDto>
+      >(),
+    getCareerHistory:
+      jest.fn<
+        (
+          careerId: string,
+          query: GetCareerHistoryQueryDto,
+        ) => Promise<CareerHistoryResponseDto>
       >(),
   };
 
@@ -130,6 +143,31 @@ describe('AdminCareersController', () => {
         'admin-1',
       );
       expect(result).toBe(retired);
+    });
+  });
+
+  describe('getCareerHistory', () => {
+    it('passes the career id and query to careersService.getCareerHistory and returns its result', async () => {
+      const page: CareerHistoryResponseDto = { versions: [], nextCursor: null };
+      const query: GetCareerHistoryQueryDto = { limit: 10, cursor: 'abc' };
+      mockCareersService.getCareerHistory.mockResolvedValue(page);
+
+      await expect(
+        controller.getCareerHistory('career-1', query),
+      ).resolves.toBe(page);
+      expect(mockCareersService.getCareerHistory).toHaveBeenCalledWith(
+        'career-1',
+        query,
+      );
+    });
+
+    it('is guarded at REVIEWER', () => {
+      expect(
+        Reflect.getMetadata(
+          MIN_ROLE_KEY,
+          AdminCareersController.prototype.getCareerHistory,
+        ),
+      ).toBe(ROLE_RANK[Role.REVIEWER]);
     });
   });
 });
