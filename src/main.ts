@@ -19,6 +19,8 @@ async function bootstrap() {
       'http://localhost:5173',
       'https://pathway-career.vercel.app',
       'http://127.0.0.1:5173',
+      'https://path-way.app',
+      'https://www.path-way.app',
     ],
     credentials: true,
   });
