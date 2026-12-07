@@ -178,13 +178,11 @@ export function buildStagePlan(args: {
     });
   }
 
-  // An order edit is blocked, never silently dropped. No move operation is
-  // emitted: order is not in the config, so compareFields cannot produce one.
-  // A snapshot that omits order is treated as unchanged, like any other field.
   if (typeof snapshot.order === 'number' && snapshot.order !== live.order) {
     blockers.push({
       code: 'SIBLING_REORDER_NOT_SUPPORTED',
-      message: `Stage order cannot be changed in a stage revision (live ${live.order}, draft ${snapshot.order})`,
+      message:
+        'Stage order is changed via a pathway revision, not a stage revision. Reorder through the pathway editor.',
       section: 'stages',
       entityId: live.id,
     });

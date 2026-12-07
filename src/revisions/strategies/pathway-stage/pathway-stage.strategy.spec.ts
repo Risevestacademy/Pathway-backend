@@ -199,7 +199,7 @@ describe('plan', () => {
       {
         code: 'SIBLING_REORDER_NOT_SUPPORTED',
         message:
-          'Stage order cannot be changed in a stage revision (live 2, draft 1)',
+          'Stage order is changed via a pathway revision, not a stage revision. Reorder through the pathway editor.',
         section: 'stages',
         entityId: 'stage-1',
       },

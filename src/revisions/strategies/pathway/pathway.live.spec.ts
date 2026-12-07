@@ -22,7 +22,17 @@ describe('loadLivePathway', () => {
     expect(t.pathway.findUnique).toHaveBeenCalledTimes(1);
     expect(t.pathway.findUnique).toHaveBeenCalledWith({
       where: { id: 'pathway-1' },
-      include: { _count: { select: { stages: true } } },
+      include: {
+        _count: { select: { stages: true } },
+        stages: {
+          select: { id: true, order: true, title: true },
+          orderBy: { order: 'asc' },
+        },
+        steps: {
+          select: { id: true, order: true, title: true },
+          orderBy: { order: 'asc' },
+        },
+      },
     });
     expect(live).toEqual({
       id: 'pathway-1',

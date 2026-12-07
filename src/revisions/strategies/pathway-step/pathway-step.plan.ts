@@ -212,13 +212,11 @@ export function buildStepPlan(args: {
     });
   }
 
-  // Step order is not editable. A changed order is blocked, never
-  // silently dropped, and no move operation is emitted: order is not in the
-  // config. A snapshot that omits order is treated as unchanged.
   if (typeof snapshot.order === 'number' && snapshot.order !== live.order) {
     blockers.push({
       code: 'SIBLING_REORDER_NOT_SUPPORTED',
-      message: `Step order cannot be changed in a step revision (live ${live.order}, draft ${snapshot.order})`,
+      message:
+        'Step order is changed via a pathway revision, not a step revision. Reorder through the pathway editor.',
       section: 'steps',
       entityId: live.id,
     });

@@ -3,13 +3,18 @@ import {
   type PlanBlocker,
   type PlanContext,
   type PlanOperation,
+  type PlanSection,
 } from '../../envelope/strategy.types';
 import {
   compareFields,
   missingRequiredFields,
 } from '../../envelope/field-compare';
 import { PATHWAY_FIELD_CONFIG } from './pathway.config';
-import type { LivePathwayForPlan, PathwaySnapshot } from './pathway.types';
+import type {
+  LivePathwayChild,
+  LivePathwayForPlan,
+  PathwaySnapshot,
+} from './pathway.types';
 
 export function planPathwayFields(
   live: LivePathwayForPlan,
@@ -27,6 +32,65 @@ export function planPathwayFields(
   }
 
   compareFields(PATHWAY_FIELD_CONFIG, live, snapshot, live.id, operations);
+}
+
+function planReorderChildren(args: {
+  liveChildren: readonly LivePathwayChild[];
+  snapOrder: readonly string[];
+  pathwayId: string;
+  section: Extract<PlanSection, 'stages' | 'steps'>;
+  mismatchCode: 'STAGE_ORDER_MISMATCH' | 'STEP_ORDER_MISMATCH';
+  mismatchMessage: string;
+  operations: PlanOperation[];
+  blockers: PlanBlocker[];
+}): void {
+  const {
+    liveChildren,
+    snapOrder,
+    pathwayId,
+    section,
+    mismatchCode,
+    mismatchMessage,
+    operations,
+    blockers,
+  } = args;
+
+  const liveIds = new Set(liveChildren.map((c) => c.id));
+  const snapIds = new Set(snapOrder);
+
+  // Must be an exact permutation (no duplicates, no missing IDs, no extra IDs).
+  if (
+    snapOrder.length !== liveIds.size ||
+    liveIds.size !== snapIds.size ||
+    ![...liveIds].every((id) => snapIds.has(id))
+  ) {
+    blockers.push({
+      code: mismatchCode,
+      message: mismatchMessage,
+      section,
+      entityId: pathwayId,
+    });
+    return;
+  }
+
+  const liveById = new Map(liveChildren.map((c) => [c.id, c]));
+  snapOrder.forEach((childId, newIndex) => {
+    const live = liveById.get(childId)!;
+    const newOrder = newIndex + 1; // 1-based, matching schema Int order
+    if (live.order !== newOrder) {
+      // `label` carries the live entity title so `diff` can render `MovedEntity.title`
+      // without needing live DB state.
+      operations.push({
+        kind: 'move',
+        section,
+        entityId: childId,
+        parentId: pathwayId,
+        before: live.order,
+        after: newOrder,
+        label: live.title,
+      });
+    }
+  });
 }
 
 export function buildPathwayPlan(args: {
@@ -124,7 +188,7 @@ export function buildPathwayPlan(args: {
     return { operations, blockers };
   }
 
-  // ── Update ──────────────────────────────────────────────────────
+  // ── Update (+ optional reorder) ─────────────────────────────────
   if (!live) {
     blockers.push({
       code: 'PATHWAY_NOT_FOUND',
@@ -159,5 +223,34 @@ export function buildPathwayPlan(args: {
   }
 
   planPathwayFields(live, snapshot, operations, blockers);
+
+  if (snapshot.stageOrder !== undefined) {
+    planReorderChildren({
+      liveChildren: live.stages,
+      snapOrder: snapshot.stageOrder,
+      pathwayId: live.id,
+      section: 'stages',
+      mismatchCode: 'STAGE_ORDER_MISMATCH',
+      mismatchMessage:
+        "The stage order must include exactly the pathway's existing stages; add or remove via stage revisions",
+      operations,
+      blockers,
+    });
+  }
+
+  if (snapshot.stepOrder !== undefined) {
+    planReorderChildren({
+      liveChildren: live.steps,
+      snapOrder: snapshot.stepOrder,
+      pathwayId: live.id,
+      section: 'steps',
+      mismatchCode: 'STEP_ORDER_MISMATCH',
+      mismatchMessage:
+        "The step order must include exactly the pathway's existing steps; add or remove via step revisions",
+      operations,
+      blockers,
+    });
+  }
+
   return { operations, blockers };
 }

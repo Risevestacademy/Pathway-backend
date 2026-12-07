@@ -11,8 +11,8 @@ import {
 import type { PlanOperation } from '../envelope/strategy.types';
 import { sessionRow } from './helpers/mocks';
 import { usePublishingTestContext } from './helpers/setup';
-import { registerStrategy } from '../envelope/registry';
 import { m, makeFakeStrategy } from './helpers/strategy';
+import { getStrategy, registerStrategy } from '../envelope/registry';
 
 describe('PublishingService › publish', () => {
   const ctx = usePublishingTestContext();
@@ -599,6 +599,107 @@ describe('PublishingService › publish', () => {
     expect(result.idMap).toEqual({
       'new-1': 'real-pathway-id',
       'new-2': 'real-stage-id',
+    });
+  });
+
+  it('writes ContentRevisionPublishEvent rows for nestedRootsTouched on reorder', async () => {
+    const { service, txMock } = ctx();
+    const session = sessionRow({
+      status: RevisionStatus.APPROVED,
+      createdCareer: false,
+    });
+    lockTo(txMock, session);
+    txMock.career.findUnique.mockResolvedValue({
+      status: CareerStatus.PUBLISHED,
+      pathway: { _count: { steps: 1 } },
+    } as never);
+    seedRevisions(txMock, [
+      {
+        id: 'rev-pathway-reorder',
+        contentType: 'PATHWAY',
+        contentId: 'pathway-1',
+        baseVersion: 0,
+        snapshot: {
+          schemaVersion: 1,
+          title: 'P',
+          description: null,
+          stageOrder: ['stage-b', 'stage-a'],
+        },
+      },
+    ]);
+    txMock.contentRevisionPublishEvent.count.mockResolvedValue(0);
+    txMock.career.update.mockResolvedValue({});
+    txMock.revisionSession.update.mockResolvedValue(session);
+    txMock.contentRevision.update.mockResolvedValue({});
+    txMock.contentRevisionPublishEvent.create.mockResolvedValue({});
+
+    try {
+      registerStrategy(new PathwayRevisionStrategy());
+    } catch {
+      // already registered
+    }
+
+    const registeredPathway = getStrategy('PATHWAY');
+    jest.spyOn(registeredPathway, 'loadLive').mockResolvedValue({
+      id: 'pathway-1',
+      careerId: 'career-1',
+      title: 'P',
+      description: null,
+      stageCount: 2,
+      stages: [
+        { id: 'stage-a', order: 1, title: 'Stage A' },
+        { id: 'stage-b', order: 2, title: 'Stage B' },
+      ],
+      steps: [],
+    } as never);
+    jest.spyOn(registeredPathway, 'plan').mockReturnValue({
+      operations: [
+        {
+          kind: 'move',
+          section: 'stages',
+          entityId: 'stage-b',
+          before: 2,
+          after: 1,
+        },
+        {
+          kind: 'move',
+          section: 'stages',
+          entityId: 'stage-a',
+          before: 1,
+          after: 2,
+        },
+      ],
+      blockers: [],
+      advisories: [],
+      stale: false,
+    });
+    jest.spyOn(registeredPathway, 'nestedRootsTouched').mockReturnValue([
+      { contentType: 'PATHWAY_STAGE', contentId: 'stage-b' },
+      { contentType: 'PATHWAY_STAGE', contentId: 'stage-a' },
+    ]);
+
+    await service.publish('session-1', { id: 'actor-1', role: Role.EDITOR });
+
+    expect(txMock.contentRevisionPublishEvent.create).toHaveBeenCalledWith({
+      data: {
+        contentType: 'PATHWAY',
+        contentId: 'pathway-1',
+        revisionId: 'rev-pathway-reorder',
+      },
+    });
+    expect(txMock.contentRevisionPublishEvent.create).toHaveBeenCalledWith({
+      data: {
+        contentType: 'PATHWAY_STAGE',
+        contentId: 'stage-b',
+        revisionId: 'rev-pathway-reorder',
+      },
+    });
+    expect(txMock.contentRevisionPublishEvent.create).toHaveBeenCalledWith({
+      data: {
+        contentType: 'PATHWAY_STAGE',
+        contentId: 'stage-a',
+        revisionId: 'rev-pathway-reorder',
+      },
     });
   });
 

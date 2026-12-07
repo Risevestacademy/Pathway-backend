@@ -1,13 +1,51 @@
 import type { Prisma } from '../../../generated/prisma/client';
+import { REORDER_OFFSET } from '../../envelope/reorder';
 import type {
   ApplyResult,
   PlanContext,
+  PlanOperation,
   RevisionPlan,
 } from '../../envelope/strategy.types';
 import { PATHWAY_FIELD_CONFIG } from './pathway.config';
 import type { PathwaySnapshot } from './pathway.types';
 
 const EDITABLE_FIELDS = new Set(PATHWAY_FIELD_CONFIG.map((e) => e.field));
+
+async function reorderStages(
+  tx: Prisma.TransactionClient,
+  moves: readonly PlanOperation[],
+): Promise<void> {
+  // 1. Park moved rows above 1..N so @@unique([pathwayId, order]) cannot collide mid-loop.
+  await tx.pathwayStage.updateMany({
+    where: { id: { in: moves.map((m) => m.entityId!) } },
+    data: { order: { increment: REORDER_OFFSET } },
+  });
+
+  // 2. Write final 1-based target orders.
+  for (const move of moves) {
+    await tx.pathwayStage.update({
+      where: { id: move.entityId! },
+      data: { order: move.after as number },
+    });
+  }
+}
+
+async function reorderSteps(
+  tx: Prisma.TransactionClient,
+  moves: readonly PlanOperation[],
+): Promise<void> {
+  await tx.pathwayStep.updateMany({
+    where: { id: { in: moves.map((m) => m.entityId!) } },
+    data: { order: { increment: REORDER_OFFSET } },
+  });
+
+  for (const move of moves) {
+    await tx.pathwayStep.update({
+      where: { id: move.entityId! },
+      data: { order: move.after as number },
+    });
+  }
+}
 
 export async function applyPathwayPlan(
   tx: Prisma.TransactionClient,
@@ -33,6 +71,8 @@ export async function applyPathwayPlan(
         id: _tempId,
         deleted: _deleted,
         schemaVersion: _sv,
+        stageOrder: _stageOrder,
+        stepOrder: _stepOrder,
         careerId,
         ...rest
       } = snap;
@@ -69,6 +109,21 @@ export async function applyPathwayPlan(
 
   if (Object.keys(data).length > 0) {
     await tx.pathway.update({ where: { id: contentId }, data });
+  }
+
+  // ── Reorder (two-phase offset dance) ────────────────────────────
+  const stageMoves = plan.operations.filter(
+    (op) => op.kind === 'move' && op.section === 'stages',
+  );
+  if (stageMoves.length > 0) {
+    await reorderStages(tx, stageMoves);
+  }
+
+  const stepMoves = plan.operations.filter(
+    (op) => op.kind === 'move' && op.section === 'steps',
+  );
+  if (stepMoves.length > 0) {
+    await reorderSteps(tx, stepMoves);
   }
 
   return { createdIds };

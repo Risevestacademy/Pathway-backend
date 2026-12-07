@@ -7,7 +7,17 @@ export async function loadLivePathway(
 ): Promise<LivePathwayForPlan | null> {
   const pathway = await tx.pathway.findUnique({
     where: { id: pathwayId },
-    include: { _count: { select: { stages: true } } },
+    include: {
+      _count: { select: { stages: true } },
+      stages: {
+        select: { id: true, order: true, title: true },
+        orderBy: { order: 'asc' },
+      },
+      steps: {
+        select: { id: true, order: true, title: true },
+        orderBy: { order: 'asc' },
+      },
+    },
   });
   if (!pathway) return null;
   return {
@@ -16,6 +26,8 @@ export async function loadLivePathway(
     title: pathway.title,
     description: pathway.description,
     stageCount: pathway._count.stages,
+    stages: pathway.stages,
+    steps: pathway.steps,
   };
 }
 

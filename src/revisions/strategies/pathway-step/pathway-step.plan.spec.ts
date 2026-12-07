@@ -143,7 +143,7 @@ describe('buildStepPlan', () => {
         {
           code: 'SIBLING_REORDER_NOT_SUPPORTED',
           message:
-            'Step order cannot be changed in a step revision (live 2, draft 1)',
+            'Step order is changed via a pathway revision, not a step revision. Reorder through the pathway editor.',
           section: 'steps',
           entityId: 'step-1',
         },

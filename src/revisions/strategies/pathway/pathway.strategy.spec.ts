@@ -7,6 +7,7 @@ import {
 import { PATHWAY_FIELD_CONFIG } from './pathway.config';
 import { PathwayRevisionStrategy } from './pathway.strategy';
 import type { LivePathwayForPlan, PathwaySnapshot } from './pathway.types';
+import { REORDER_OFFSET } from '../../envelope/reorder';
 
 const baseSnapshot = (): PathwaySnapshot => ({
   schemaVersion: 1,
@@ -20,6 +21,8 @@ const liveFromSnapshot = (s: PathwaySnapshot): LivePathwayForPlan => ({
   title: s.title,
   description: s.description,
   stageCount: 0,
+  stages: [],
+  steps: [],
 });
 
 const pathwaySeed: ConformanceSeed<PathwaySnapshot, LivePathwayForPlan> = {
@@ -28,6 +31,8 @@ const pathwaySeed: ConformanceSeed<PathwaySnapshot, LivePathwayForPlan> = {
     ...baseSnapshot(),
     id: 'pathway-1',
     careerId: 'conformance-context-id',
+    stageOrder: [],
+    stepOrder: [],
   }),
   invalidSnapshot: () => ({ ...baseSnapshot(), title: '' }),
   liveMatching: (snapshot) => liveFromSnapshot(snapshot),
@@ -47,6 +52,8 @@ const pathwaySeed: ConformanceSeed<PathwaySnapshot, LivePathwayForPlan> = {
       title: live.title,
       description: live.description,
       _count: { stages: live.stageCount },
+      stages: live.stages,
+      steps: live.steps,
     } as never);
   },
   createSnapshot: () => ({
@@ -361,10 +368,257 @@ describe('PathwayRevisionStrategy', () => {
     });
   });
 
-  it('declares temp-id fields for id and careerId and touches no nested roots', () => {
+  describe('reorder', () => {
+    const liveWithChildren: LivePathwayForPlan = {
+      ...liveFromSnapshot(baseSnapshot()),
+      stageCount: 3,
+      stages: [
+        { id: 'stage-a', order: 1, title: 'Stage A' },
+        { id: 'stage-b', order: 2, title: 'Stage B' },
+        { id: 'stage-c', order: 3, title: 'Stage C' },
+      ],
+      steps: [
+        { id: 'step-1', order: 1, title: 'Step 1' },
+        { id: 'step-2', order: 2, title: 'Step 2' },
+      ],
+    };
+
+    it('emits move ops for reordered stages and steps', () => {
+      const plan = strategy.plan(
+        liveWithChildren,
+        {
+          ...baseSnapshot(),
+          stageOrder: ['stage-c', 'stage-a', 'stage-b'],
+          stepOrder: ['step-2', 'step-1'],
+        },
+        0,
+      );
+
+      expect(plan.blockers).toEqual([]);
+      expect(plan.operations).toEqual([
+        {
+          kind: 'move',
+          section: 'stages',
+          entityId: 'stage-c',
+          parentId: 'pathway-1',
+          before: 3,
+          after: 1,
+          label: 'Stage C',
+        },
+        {
+          kind: 'move',
+          section: 'stages',
+          entityId: 'stage-a',
+          parentId: 'pathway-1',
+          before: 1,
+          after: 2,
+          label: 'Stage A',
+        },
+        {
+          kind: 'move',
+          section: 'stages',
+          entityId: 'stage-b',
+          parentId: 'pathway-1',
+          before: 2,
+          after: 3,
+          label: 'Stage B',
+        },
+        {
+          kind: 'move',
+          section: 'steps',
+          entityId: 'step-2',
+          parentId: 'pathway-1',
+          before: 2,
+          after: 1,
+          label: 'Step 2',
+        },
+        {
+          kind: 'move',
+          section: 'steps',
+          entityId: 'step-1',
+          parentId: 'pathway-1',
+          before: 1,
+          after: 2,
+          label: 'Step 1',
+        },
+      ]);
+    });
+
+    it('blocks with STAGE_ORDER_MISMATCH when stageOrder is missing or has unknown IDs', () => {
+      const missing = strategy.plan(
+        liveWithChildren,
+        { ...baseSnapshot(), stageOrder: ['stage-a', 'stage-b'] },
+        0,
+      );
+      expect(missing.blockers).toEqual([
+        expect.objectContaining({
+          code: 'STAGE_ORDER_MISMATCH',
+          section: 'stages',
+          entityId: 'pathway-1',
+        }),
+      ]);
+
+      const unknown = strategy.plan(
+        liveWithChildren,
+        {
+          ...baseSnapshot(),
+          stageOrder: ['stage-a', 'stage-b', 'stage-c', 'stage-unknown'],
+        },
+        0,
+      );
+      expect(unknown.blockers).toEqual([
+        expect.objectContaining({
+          code: 'STAGE_ORDER_MISMATCH',
+          section: 'stages',
+          entityId: 'pathway-1',
+        }),
+      ]);
+    });
+
+    it('blocks with STEP_ORDER_MISMATCH when stepOrder is not a permutation', () => {
+      const plan = strategy.plan(
+        liveWithChildren,
+        { ...baseSnapshot(), stepOrder: ['step-1'] },
+        0,
+      );
+      expect(plan.blockers).toEqual([
+        expect.objectContaining({
+          code: 'STEP_ORDER_MISMATCH',
+          section: 'steps',
+          entityId: 'pathway-1',
+        }),
+      ]);
+    });
+
+    it('plans field updates alongside stage move ops', () => {
+      const plan = strategy.plan(
+        liveWithChildren,
+        {
+          ...baseSnapshot(),
+          title: 'Updated Pathway',
+          stageOrder: ['stage-b', 'stage-a', 'stage-c'],
+        },
+        0,
+      );
+
+      expect(plan.blockers).toEqual([]);
+      expect(plan.operations.map((op) => [op.kind, op.section])).toEqual([
+        ['update', 'pathway'],
+        ['move', 'stages'],
+        ['move', 'stages'],
+      ]);
+    });
+
+    it('renders moved entries in diff under stages and steps sections', async () => {
+      const snapshot: PathwaySnapshot = {
+        ...baseSnapshot(),
+        stageOrder: ['stage-b', 'stage-a', 'stage-c'],
+        stepOrder: ['step-2', 'step-1'],
+      };
+      const plan = strategy.plan(liveWithChildren, snapshot, 0);
+      const sections = await strategy.diff(plan, snapshot, {
+        revisionId: 'revision-1',
+        baseVersion: 0,
+        liveVersion: 0,
+        sessionId: 'session-1',
+      });
+
+      expect(sections).toEqual([
+        {
+          section: 'stages',
+          contentType: 'PATHWAY_STAGE',
+          changed: [],
+          added: [],
+          removed: [],
+          moved: [
+            { id: 'stage-b', title: 'Stage B', fromOrder: 2, toOrder: 1 },
+            { id: 'stage-a', title: 'Stage A', fromOrder: 1, toOrder: 2 },
+          ],
+        },
+        {
+          section: 'steps',
+          contentType: 'PATHWAY_STEP',
+          changed: [],
+          added: [],
+          removed: [],
+          moved: [
+            { id: 'step-2', title: 'Step 2', fromOrder: 2, toOrder: 1 },
+            { id: 'step-1', title: 'Step 1', fromOrder: 1, toOrder: 2 },
+          ],
+        },
+      ]);
+    });
+
+    it('runs the two-phase REORDER_OFFSET dance in apply after pathway field updates', async () => {
+      const t = makeTxMock();
+      const snapshot: PathwaySnapshot = {
+        ...baseSnapshot(),
+        title: 'Updated Pathway',
+        stageOrder: ['stage-b', 'stage-a', 'stage-c'],
+        stepOrder: ['step-2', 'step-1'],
+      };
+      const plan = strategy.plan(liveWithChildren, snapshot, 0);
+
+      await strategy.apply(t, plan, liveWithChildren, 'pathway-1');
+
+      expect(t.pathway.update).toHaveBeenCalledWith({
+        where: { id: 'pathway-1' },
+        data: { title: 'Updated Pathway' },
+      });
+
+      expect(t.pathwayStage.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['stage-b', 'stage-a'] } },
+        data: { order: { increment: REORDER_OFFSET } },
+      });
+      expect(t.pathwayStage.update).toHaveBeenNthCalledWith(1, {
+        where: { id: 'stage-b' },
+        data: { order: 1 },
+      });
+      expect(t.pathwayStage.update).toHaveBeenNthCalledWith(2, {
+        where: { id: 'stage-a' },
+        data: { order: 2 },
+      });
+
+      expect(t.pathwayStep.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['step-2', 'step-1'] } },
+        data: { order: { increment: REORDER_OFFSET } },
+      });
+      expect(t.pathwayStep.update).toHaveBeenNthCalledWith(1, {
+        where: { id: 'step-2' },
+        data: { order: 1 },
+      });
+      expect(t.pathwayStep.update).toHaveBeenNthCalledWith(2, {
+        where: { id: 'step-1' },
+        data: { order: 2 },
+      });
+    });
+
+    it('returns ContentRef entries from nestedRootsTouched for moved stages and steps', () => {
+      const plan = strategy.plan(
+        liveWithChildren,
+        {
+          ...baseSnapshot(),
+          stageOrder: ['stage-b', 'stage-a', 'stage-c'],
+          stepOrder: ['step-2', 'step-1'],
+        },
+        0,
+      );
+
+      expect(strategy.nestedRootsTouched(plan)).toEqual([
+        { contentType: 'PATHWAY_STAGE', contentId: 'stage-b' },
+        { contentType: 'PATHWAY_STAGE', contentId: 'stage-a' },
+        { contentType: 'PATHWAY_STEP', contentId: 'step-2' },
+        { contentType: 'PATHWAY_STEP', contentId: 'step-1' },
+      ]);
+    });
+  });
+
+  it('declares temp-id fields for id, careerId, stageOrder, and stepOrder', () => {
     expect(strategy.tempIdFields).toEqual([
       { path: 'id', kind: 'scalar' },
       { path: 'careerId', kind: 'scalar' },
+      { path: 'stageOrder', kind: 'array' },
+      { path: 'stepOrder', kind: 'array' },
     ]);
     expect(strategy.nestedRootsTouched(emptyPlan)).toEqual([]);
   });
