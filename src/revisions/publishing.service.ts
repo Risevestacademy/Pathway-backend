@@ -831,13 +831,19 @@ export class PublishingService {
 
       // isCreate per ruling #I: session.createdCareer, not row-existence.
       const isCreate = session.createdCareer;
-      const order = orderFor(isCreate);
+      const createOrder = orderFor(true);
+      const deleteOrder = orderFor(false);
 
-      // Sort by publish order. Anything not in the order array is a bug.
-      const positionByType = new Map<ContentType, number>();
-      order.forEach((ct, i) => positionByType.set(ct, i));
+      const createPos = new Map<ContentType, number>();
+      createOrder.forEach((ct, i) => createPos.set(ct, i));
+      const deletePos = new Map<ContentType, number>();
+      deleteOrder.forEach((ct, i) => deletePos.set(ct, i));
+
       for (const rev of revisions) {
-        if (!positionByType.has(rev.contentType)) {
+        if (
+          !createPos.has(rev.contentType) ||
+          !deletePos.has(rev.contentType)
+        ) {
           throw new DomainException(
             HttpStatus.INTERNAL_SERVER_ERROR,
             'UNKNOWN_CONTENT_TYPE_IN_PUBLISH',
@@ -846,13 +852,29 @@ export class PublishingService {
         }
       }
 
+      const isDeleteSnapshot = (snap: unknown): boolean =>
+        typeof snap === 'object' &&
+        snap !== null &&
+        (snap as Record<string, unknown>).deleted === true;
+
       const sorted = [...revisions].sort((a, b) => {
-        const pa = positionByType.get(a.contentType)!;
-        const pb = positionByType.get(b.contentType)!;
+        if (isCreate) {
+          const pa = createPos.get(a.contentType)!;
+          const pb = createPos.get(b.contentType)!;
+          return pa !== pb ? pa - pb : a.contentId.localeCompare(b.contentId);
+        }
+        // In update sessions: deletes run first (leaves -> parents),
+        // then creates & updates run (parents -> leaves) so tempIdMap resolves FKs.
+        const aDel = isDeleteSnapshot(a.snapshot);
+        const bDel = isDeleteSnapshot(b.snapshot);
+        if (aDel !== bDel) return aDel ? -1 : 1;
+
+        const posMap = aDel ? deletePos : createPos;
+        const pa = posMap.get(a.contentType)!;
+        const pb = posMap.get(b.contentType)!;
         if (pa !== pb) return pa - pb;
         return a.contentId.localeCompare(b.contentId);
       });
-
       for (const rev of sorted) {
         await getStrategy(rev.contentType).lock(tx, rev.contentId);
       }
