@@ -22,10 +22,12 @@ const liveFromSnapshot = (
   s: PathwayStageSnapshot,
 ): LivePathwayStageForPlan => ({
   id: 'stage-1',
-  pathwayId: 'pathway-1',
+  pathwayId: s.pathwayId ?? 'pathway-1',
   title: s.title,
   description: s.description,
   order: s.order,
+  stepCount: 0,
+  hasQuiz: false,
 });
 
 const stageSeed: ConformanceSeed<
@@ -33,7 +35,11 @@ const stageSeed: ConformanceSeed<
   LivePathwayStageForPlan
 > = {
   contentId: 'stage-1',
-  validSnapshot: () => baseSnapshot(),
+  validSnapshot: () => ({
+    ...baseSnapshot(),
+    id: 'stage-1',
+    pathwayId: 'pathway-1',
+  }),
   invalidSnapshot: () => ({ ...baseSnapshot(), title: '' }),
   liveMatching: (snapshot) => liveFromSnapshot(snapshot),
   liveWithOneFieldChanged: (snapshot) => ({
@@ -42,7 +48,39 @@ const stageSeed: ConformanceSeed<
   }),
   makeTx: () => makeTxMock(),
   seedLive: (t, live) => {
-    t.pathwayStage.findUnique.mockResolvedValue(live as never);
+    if (!live) {
+      t.pathwayStage.findUnique.mockResolvedValue(null as never);
+      return;
+    }
+    t.pathwayStage.findUnique.mockResolvedValue({
+      id: live.id,
+      pathwayId: live.pathwayId,
+      title: live.title,
+      description: live.description,
+      order: live.order,
+      _count: { steps: live.stepCount },
+      quiz: live.hasQuiz ? { id: 'quiz-1' } : null,
+    } as never);
+  },
+  createSnapshot: () => ({
+    ...baseSnapshot(),
+    id: 'new-1',
+    pathwayId: 'pathway-1',
+  }),
+  deleteSnapshot: (live) => ({
+    ...baseSnapshot(),
+    id: live.id,
+    deleted: true,
+  }),
+  makeCreateTx: () => {
+    const t = makeTxMock();
+    t.pathwayStage.create.mockResolvedValue({ id: 'real-1' } as never);
+    return t;
+  },
+  makeDeleteTx: () => {
+    const t = makeTxMock();
+    t.pathwayStage.delete.mockResolvedValue({} as never);
+    return t;
   },
 };
 
@@ -92,90 +130,276 @@ describe('PathwayStageRevisionStrategy', () => {
         strategy.validate({ ...baseSnapshot(), description: null }),
       ).toEqual([]);
     });
+
+    it('accepts a delete snapshot without checking fields', () => {
+      expect(
+        strategy.validate({
+          ...baseSnapshot(),
+          title: '',
+          id: 'stage-1',
+          deleted: true,
+        }),
+      ).toEqual([]);
+    });
+  });
+});
+
+describe('plan', () => {
+  const live = liveFromSnapshot(baseSnapshot());
+
+  it('blocks with PATHWAY_STAGE_NOT_FOUND when the live row is missing', () => {
+    expect(strategy.plan(null, baseSnapshot(), 0)).toEqual({
+      operations: [],
+      blockers: [
+        {
+          code: 'PATHWAY_STAGE_NOT_FOUND',
+          message: 'Pathway stage not found',
+          section: 'stages',
+        },
+      ],
+      advisories: [],
+      stale: false,
+    });
   });
 
-  describe('plan', () => {
-    const live = liveFromSnapshot(baseSnapshot());
+  it('emits a MISSING_STAGE_FIELD blocker for an empty title', () => {
+    const plan = strategy.plan(live, { ...baseSnapshot(), title: '' }, 0);
+    expect(plan.blockers).toEqual([
+      {
+        code: 'MISSING_STAGE_FIELD',
+        message: 'Stage field "title" is required',
+        section: 'stages',
+        entityId: 'stage-1',
+      },
+    ]);
+  });
 
-    it('blocks with PATHWAY_STAGE_NOT_FOUND when the live row is missing', () => {
-      expect(strategy.plan(null, baseSnapshot(), 0)).toEqual({
-        operations: [],
-        blockers: [
-          {
-            code: 'PATHWAY_STAGE_NOT_FOUND',
-            message: 'Pathway stage not found',
-            section: 'stages',
-          },
-        ],
-        advisories: [],
-        stale: false,
-      });
+  it('emits one update per changed field', () => {
+    const plan = strategy.plan(
+      live,
+      { ...baseSnapshot(), title: 'New', description: null },
+      0,
+    );
+    expect(plan.operations.map((op) => op.field)).toEqual([
+      'title',
+      'description',
+    ]);
+    expect(plan.blockers).toEqual([]);
+  });
+
+  it('emits nothing when the live row matches', () => {
+    expect(strategy.plan(live, baseSnapshot(), 0)).toEqual(emptyPlan);
+  });
+
+  it('emits the blocker and no update when order changed', () => {
+    const plan = strategy.plan(live, { ...baseSnapshot(), order: 1 }, 0);
+
+    expect(plan.operations).toEqual([]);
+    expect(plan.blockers).toEqual([
+      {
+        code: 'SIBLING_REORDER_NOT_SUPPORTED',
+        message:
+          'Stage order cannot be changed in a stage revision (live 2, draft 1)',
+        section: 'stages',
+        entityId: 'stage-1',
+      },
+    ]);
+  });
+
+  it('still plans a title change alongside the order blocker, and never a move', () => {
+    const plan = strategy.plan(
+      live,
+      { ...baseSnapshot(), title: 'New', order: 3 },
+      0,
+    );
+
+    expect(plan.operations.map((op) => [op.kind, op.field])).toEqual([
+      ['update', 'title'],
+    ]);
+    expect(plan.blockers.map((b) => b.code)).toEqual([
+      'SIBLING_REORDER_NOT_SUPPORTED',
+    ]);
+  });
+
+  it('treats an omitted order as unchanged', () => {
+    const { order: _order, ...rest } = baseSnapshot();
+    const plan = strategy.plan(live, rest as PathwayStageSnapshot, 0);
+    expect(plan).toEqual(emptyPlan);
+  });
+
+  it('blocks with PARENT_IMMUTABLE if the snapshot changes pathwayId', () => {
+    const plan = strategy.plan(
+      live,
+      { ...baseSnapshot(), pathwayId: 'pathway-9' },
+      0,
+    );
+    expect(plan.operations).toEqual([]);
+    expect(plan.blockers).toEqual([
+      {
+        code: 'PARENT_IMMUTABLE',
+        message: 'A stage cannot be moved to a different pathway',
+        section: 'stages',
+        entityId: 'stage-1',
+      },
+    ]);
+  });
+
+  it('emits a create op when snapshot has a temp ID, explicit pathwayId, and order', () => {
+    const snap = {
+      ...baseSnapshot(),
+      id: 'new-1',
+      pathwayId: 'pathway-1',
+    };
+    const plan = strategy.plan(null, snap, 0);
+    expect(plan.blockers).toEqual([]);
+    expect(plan.operations).toEqual([
+      {
+        kind: 'create',
+        section: 'stages',
+        entityId: 'new-1',
+        after: snap,
+      },
+    ]);
+  });
+
+  it('emits a create op using pathwayId from session context when omitted in snapshot', () => {
+    const snap = { ...baseSnapshot(), id: 'new-1' };
+    const plan = strategy.plan(null, snap, 0, {
+      contextType: 'PATHWAY',
+      contextId: 'pathway-1',
     });
+    expect(plan.blockers).toEqual([]);
+    expect(plan.operations).toEqual([
+      {
+        kind: 'create',
+        section: 'stages',
+        entityId: 'new-1',
+        after: snap,
+      },
+    ]);
+  });
 
-    it('emits a MISSING_STAGE_FIELD blocker for an empty title', () => {
-      const plan = strategy.plan(live, { ...baseSnapshot(), title: '' }, 0);
-      expect(plan.blockers).toEqual([
-        {
-          code: 'MISSING_STAGE_FIELD',
-          message: 'Stage field "title" is required',
-          section: 'stages',
-          entityId: 'stage-1',
-        },
-      ]);
+  it('blocks create with MISSING_PARENT when neither snapshot nor context supplies pathwayId', () => {
+    const snap = { ...baseSnapshot(), id: 'new-1' };
+    const plan = strategy.plan(null, snap, 0);
+    expect(plan.operations).toEqual([]);
+    expect(plan.blockers).toEqual([
+      {
+        code: 'MISSING_PARENT',
+        message: 'A new stage requires a pathwayId',
+        section: 'stages',
+        entityId: 'new-1',
+      },
+    ]);
+  });
+
+  it('blocks create with PARENT_MISMATCH when snapshot pathwayId differs from session pathway', () => {
+    const snap = {
+      ...baseSnapshot(),
+      id: 'new-1',
+      pathwayId: 'pathway-other',
+    };
+    const plan = strategy.plan(null, snap, 0, {
+      contextType: 'PATHWAY',
+      contextId: 'pathway-1',
     });
+    expect(plan.operations).toEqual([]);
+    expect(plan.blockers).toEqual([
+      {
+        code: 'PARENT_MISMATCH',
+        message: "The stage's pathwayId does not match the session's pathway",
+        section: 'stages',
+        entityId: 'new-1',
+      },
+    ]);
+  });
 
-    it('emits one update per changed field', () => {
-      const plan = strategy.plan(
-        live,
-        { ...baseSnapshot(), title: 'New', description: null },
-        0,
-      );
-      expect(plan.operations.map((op) => op.field)).toEqual([
-        'title',
-        'description',
-      ]);
-      expect(plan.blockers).toEqual([]);
-    });
+  it('blocks create with MISSING_STAGE_FIELD when order is omitted', () => {
+    const { order: _order, ...rest } = baseSnapshot();
+    const snap = {
+      ...rest,
+      id: 'new-1',
+      pathwayId: 'pathway-1',
+    } as PathwayStageSnapshot;
+    const plan = strategy.plan(null, snap, 0);
+    expect(plan.operations).toEqual([]);
+    expect(plan.blockers).toEqual([
+      {
+        code: 'MISSING_STAGE_FIELD',
+        message: 'Stage field "order" is required for a new stage',
+        section: 'stages',
+        entityId: 'new-1',
+      },
+    ]);
+  });
 
-    it('emits nothing when the live row matches', () => {
-      expect(strategy.plan(live, baseSnapshot(), 0)).toEqual(emptyPlan);
-    });
+  // Confirms STAGE_HAS_STEPS and STAGE_HAS_QUIZ delete blockers fire to prevent orphaned steps or lost quiz data.
+  it('blocks delete with STAGE_HAS_STEPS when stepCount > 0', () => {
+    const plan = strategy.plan(
+      { ...live, stepCount: 2 },
+      { ...baseSnapshot(), id: live.id, deleted: true },
+      0,
+    );
+    expect(plan.operations).toEqual([]);
+    expect(plan.blockers).toEqual([
+      {
+        code: 'STAGE_HAS_STEPS',
+        message:
+          'Cannot delete a stage with 2 steps; move or delete them first',
+        section: 'stages',
+        entityId: 'stage-1',
+        entityTitle: 'Foundations',
+        learnersAffected: 2,
+      },
+    ]);
+  });
 
-    it('emits the blocker and no update when order changed', () => {
-      const plan = strategy.plan(live, { ...baseSnapshot(), order: 1 }, 0);
+  it('blocks delete with STAGE_HAS_QUIZ when hasQuiz is true', () => {
+    const plan = strategy.plan(
+      { ...live, hasQuiz: true },
+      { ...baseSnapshot(), id: live.id, deleted: true },
+      0,
+    );
+    expect(plan.operations).toEqual([]);
+    expect(plan.blockers).toEqual([
+      {
+        code: 'STAGE_HAS_QUIZ',
+        message: 'Cannot delete a stage with a quiz; delete the quiz first',
+        section: 'stages',
+        entityId: 'stage-1',
+        entityTitle: 'Foundations',
+      },
+    ]);
+  });
 
-      expect(plan.operations).toEqual([]);
-      expect(plan.blockers).toEqual([
-        {
-          code: 'SIBLING_REORDER_NOT_SUPPORTED',
-          message:
-            'Stage order cannot be changed in a stage revision (live 2, draft 1)',
-          section: 'stages',
-          entityId: 'stage-1',
-        },
-      ]);
-    });
+  it('emits both STAGE_HAS_STEPS and STAGE_HAS_QUIZ when both exist', () => {
+    const plan = strategy.plan(
+      { ...live, stepCount: 1, hasQuiz: true },
+      { ...baseSnapshot(), id: live.id, deleted: true },
+      0,
+    );
+    expect(plan.operations).toEqual([]);
+    expect(plan.blockers.map((b) => b.code)).toEqual([
+      'STAGE_HAS_STEPS',
+      'STAGE_HAS_QUIZ',
+    ]);
+  });
 
-    it('still plans a title change alongside the order blocker, and never a move', () => {
-      const plan = strategy.plan(
-        live,
-        { ...baseSnapshot(), title: 'New', order: 3 },
-        0,
-      );
-
-      expect(plan.operations.map((op) => [op.kind, op.field])).toEqual([
-        ['update', 'title'],
-      ]);
-      expect(plan.blockers.map((b) => b.code)).toEqual([
-        'SIBLING_REORDER_NOT_SUPPORTED',
-      ]);
-    });
-
-    it('treats an omitted order as unchanged', () => {
-      const { order: _order, ...rest } = baseSnapshot();
-      const plan = strategy.plan(live, rest as PathwayStageSnapshot, 0);
-      expect(plan).toEqual(emptyPlan);
-    });
+  it('emits a delete op when stepCount is 0 and hasQuiz is false', () => {
+    const plan = strategy.plan(
+      { ...live, stepCount: 0, hasQuiz: false },
+      { ...baseSnapshot(), id: live.id, deleted: true },
+      0,
+    );
+    expect(plan.blockers).toEqual([]);
+    expect(plan.operations).toEqual([
+      {
+        kind: 'delete',
+        section: 'stages',
+        entityId: 'stage-1',
+        before: { ...live, stepCount: 0, hasQuiz: false },
+      },
+    ]);
   });
 
   describe('diff', () => {
@@ -238,8 +462,11 @@ describe('PathwayStageRevisionStrategy', () => {
     });
   });
 
-  it('declares no temp-id fields and touches no nested roots', () => {
-    expect(strategy.tempIdFields).toEqual([]);
+  it('declares temp-id fields for id and pathwayId and touches no nested roots', () => {
+    expect(strategy.tempIdFields).toEqual([
+      { path: 'id', kind: 'scalar' },
+      { path: 'pathwayId', kind: 'scalar' },
+    ]);
     expect(strategy.nestedRootsTouched(emptyPlan)).toEqual([]);
   });
 });

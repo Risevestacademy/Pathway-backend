@@ -85,23 +85,31 @@ export const makeTxMock = () => ({
   },
   pathwayStage: {
     findUnique: jest.fn(),
+    create: jest.fn(),
     update: jest.fn(),
+    delete: jest.fn(),
   },
   pathwayStep: {
     findUnique: jest.fn(),
+    create: jest.fn(),
     update: jest.fn(),
+    delete: jest.fn(),
   },
   pathwayStepSkill: {
     create: jest.fn(),
+    createMany: jest.fn(),
     delete: jest.fn(),
   },
   pathwayStepResource: {
     create: jest.fn(),
+    createMany: jest.fn(),
     delete: jest.fn(),
   },
   pathwayStepTask: {
     findUnique: jest.fn(),
+    create: jest.fn(),
     update: jest.fn(),
+    delete: jest.fn(),
   },
   quizQuestion: {
     findUnique: jest.fn(),

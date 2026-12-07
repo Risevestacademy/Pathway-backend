@@ -4,4 +4,7 @@ import type { PathwayStageSnapshot } from './pathway-stage.types';
 
 export const findSnapshotProblems = (
   snapshot: PathwayStageSnapshot,
-): string[] => findFieldProblems(PATHWAY_STAGE_FIELD_CONFIG, snapshot);
+): string[] => {
+  if (snapshot.deleted === true) return [];
+  return findFieldProblems(PATHWAY_STAGE_FIELD_CONFIG, snapshot);
+};
