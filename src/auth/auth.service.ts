@@ -455,7 +455,7 @@ export class AuthService {
 
           return {
             user: this.usersService.toUserResponse(
-              await this.usersService.findById(identity.user.id),
+              await this.usersService.findById(identity.user.id, tx),
             ),
             tokens,
           };
@@ -543,7 +543,7 @@ export class AuthService {
 
         return {
           user: this.usersService.toUserResponse(
-            await this.usersService.findById(user.id),
+            await this.usersService.findById(user.id, tx),
           ),
           tokens,
         };
