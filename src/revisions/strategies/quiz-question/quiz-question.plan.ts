@@ -1,4 +1,9 @@
-import type { PlanBlocker, PlanOperation } from '../../envelope/strategy.types';
+import {
+  isTempId,
+  type PlanBlocker,
+  type PlanContext,
+  type PlanOperation,
+} from '../../envelope/strategy.types';
 import {
   compareFields,
   missingRequiredFields,
@@ -143,28 +148,156 @@ export function planQuizOptions(
 }
 
 export function buildQuizQuestionPlan(args: {
-  live: LiveQuizQuestionForPlan;
+  live: LiveQuizQuestionForPlan | null;
   snapshot: QuizQuestionSnapshot;
+  context?: PlanContext;
 }): { operations: PlanOperation[]; blockers: PlanBlocker[] } {
+  const { live, snapshot, context } = args;
   const operations: PlanOperation[] = [];
   const blockers: PlanBlocker[] = [];
 
+  // ── Delete ──────────────────────────────────────────────────────
+  if (snapshot.deleted === true) {
+    if (!live) {
+      blockers.push({
+        code: 'QUIZ_QUESTION_NOT_FOUND',
+        message: 'Cannot delete a quiz question that does not exist',
+        section: 'quizQuestions',
+        ...(snapshot.id ? { entityId: snapshot.id } : {}),
+      });
+      return { operations, blockers };
+    }
+    // Deferred per-question answers JSON scan: block deleting any question
+    // when its parent StageQuiz already has learner attempts to avoid
+    // invalidating historical attempt scoring/review data.
+    if (live.attemptCount > 0) {
+      blockers.push({
+        code: 'QUESTION_HAS_ATTEMPTS',
+        message: `Cannot delete a question whose quiz has ${live.attemptCount} attempt(s)`,
+        section: 'quizQuestions',
+        entityId: live.id,
+        entityTitle: live.prompt,
+        learnersAffected: live.attemptCount,
+      });
+      return { operations, blockers };
+    }
+    operations.push({
+      kind: 'delete',
+      section: 'quizQuestions',
+      entityId: live.id,
+      before: live,
+    });
+    return { operations, blockers };
+  }
+
+  // ── Create ──────────────────────────────────────────────────────
+  if (snapshot.id !== undefined && isTempId(snapshot.id)) {
+    if (live) {
+      blockers.push({
+        code: 'QUIZ_QUESTION_TEMP_ID_WITH_LIVE_ROW',
+        message: 'A temp-id quiz question must not have a live row',
+        section: 'quizQuestions',
+        entityId: snapshot.id,
+      });
+      return { operations, blockers };
+    }
+    const stageId =
+      snapshot.stageId ??
+      (context?.contextType === 'PATHWAY_STAGE'
+        ? context.contextId
+        : undefined);
+    if (!stageId) {
+      blockers.push({
+        code: 'MISSING_PARENT',
+        message: 'A new quiz question requires a stageId',
+        section: 'quizQuestions',
+        entityId: snapshot.id,
+      });
+      return { operations, blockers };
+    }
+    for (const entry of missingRequiredFields(
+      QUIZ_QUESTION_FIELD_CONFIG,
+      snapshot,
+    )) {
+      blockers.push({
+        code: 'MISSING_QUIZ_QUESTION_FIELD',
+        message: `Quiz question field "${entry.field}" is required`,
+        section: 'quizQuestions',
+        entityId: snapshot.id,
+      });
+    }
+    if (
+      !Number.isInteger(snapshot.correctIndex) ||
+      snapshot.correctIndex < 0 ||
+      snapshot.correctIndex > 3
+    ) {
+      blockers.push({
+        code: 'MISSING_QUIZ_QUESTION_FIELD',
+        message: 'correctIndex must be an integer 0..3',
+        section: 'quizQuestions',
+        entityId: snapshot.id,
+      });
+    }
+    if (!Array.isArray(snapshot.options) || snapshot.options.length === 0) {
+      blockers.push({
+        code: 'MISSING_QUIZ_QUESTION_FIELD',
+        message: 'A question must have at least one option',
+        section: 'quizQuestions',
+        entityId: snapshot.id,
+      });
+    }
+    if (typeof snapshot.order !== 'number') {
+      blockers.push({
+        code: 'MISSING_QUIZ_QUESTION_FIELD',
+        message: 'Quiz question field "order" is required for a new question',
+        section: 'quizQuestions',
+        entityId: snapshot.id,
+      });
+    }
+    if (blockers.length === 0) {
+      operations.push({
+        kind: 'create',
+        section: 'quizQuestions',
+        entityId: snapshot.id,
+        after: snapshot,
+      });
+    }
+    return { operations, blockers };
+  }
+
+  // ── Update ──────────────────────────────────────────────────────
+  if (!live) {
+    blockers.push({
+      code: 'QUIZ_QUESTION_NOT_FOUND',
+      message: 'Quiz question not found',
+      section: 'quizQuestions',
+    });
+    return { operations, blockers };
+  }
+
+  if (snapshot.quizId && snapshot.quizId !== live.quizId) {
+    blockers.push({
+      code: 'PARENT_IMMUTABLE',
+      message: 'A quiz question cannot be moved to a different quiz',
+      section: 'quizQuestions',
+      entityId: live.id,
+    });
+    return { operations, blockers };
+  }
+
   // An order edit is blocked, never silently dropped. A snapshot that omits
   // order is treated as unchanged, like any other field.
-  if (
-    typeof args.snapshot.order === 'number' &&
-    args.snapshot.order !== args.live.order
-  ) {
+  if (typeof snapshot.order === 'number' && snapshot.order !== live.order) {
     blockers.push({
       code: 'SIBLING_REORDER_NOT_SUPPORTED',
-      message: `Question order cannot be changed in a question revision (live ${args.live.order}, draft ${args.snapshot.order})`,
+      message: `Question order cannot be changed in a question revision (live ${live.order}, draft ${snapshot.order})`,
       section: 'quizQuestions',
-      entityId: args.live.id,
+      entityId: live.id,
     });
   }
 
-  planQuizQuestionFields(args.live, args.snapshot, operations, blockers);
-  planCorrectIndex(args.live, args.snapshot, operations);
-  planQuizOptions(args.live, args.snapshot, operations, blockers);
+  planQuizQuestionFields(live, snapshot, operations, blockers);
+  planCorrectIndex(live, snapshot, operations);
+  planQuizOptions(live, snapshot, operations, blockers);
   return { operations, blockers };
 }

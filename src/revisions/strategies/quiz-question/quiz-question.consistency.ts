@@ -63,8 +63,11 @@ function answerKeyProblems(snapshot: QuizQuestionSnapshot): string[] {
 
 export const findSnapshotProblems = (
   snapshot: QuizQuestionSnapshot,
-): string[] => [
-  ...findFieldProblems(QUIZ_QUESTION_FIELD_CONFIG, snapshot),
-  ...optionProblems(snapshot.options),
-  ...answerKeyProblems(snapshot),
-];
+): string[] => {
+  if (snapshot.deleted === true) return [];
+  return [
+    ...findFieldProblems(QUIZ_QUESTION_FIELD_CONFIG, snapshot),
+    ...optionProblems(snapshot.options),
+    ...answerKeyProblems(snapshot),
+  ];
+};

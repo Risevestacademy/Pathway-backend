@@ -111,12 +111,19 @@ export const makeTxMock = () => ({
     update: jest.fn(),
     delete: jest.fn(),
   },
+  stageQuiz: {
+    findUnique: jest.fn(),
+    create: jest.fn(),
+  },
   quizQuestion: {
     findUnique: jest.fn(),
+    create: jest.fn(),
     update: jest.fn(),
+    delete: jest.fn(),
   },
   quizOption: {
     create: jest.fn(),
+    createMany: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
   },

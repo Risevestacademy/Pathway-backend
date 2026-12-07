@@ -2,6 +2,7 @@ import type { Prisma } from '../../../generated/prisma/client';
 import { reorderWithOffset } from '../../envelope/reorder';
 import type {
   ApplyResult,
+  PlanContext,
   PlanOperation,
   RevisionPlan,
 } from '../../envelope/strategy.types';
@@ -12,6 +13,7 @@ import {
   QUIZ_QUESTION_FIELD_CONFIG,
 } from './quiz-question.config';
 import { isOptionOperation } from './quiz-question.plan';
+import type { QuizQuestionSnapshot } from './quiz-question.types';
 
 const EDITABLE_FIELDS = new Set([
   ...QUIZ_QUESTION_FIELD_CONFIG.map((e) => e.field),
@@ -66,7 +68,77 @@ export async function applyQuizQuestionPlan(
   tx: Prisma.TransactionClient,
   plan: RevisionPlan,
   contentId: string,
+  ctx?: PlanContext,
 ): Promise<ApplyResult> {
+  const createdIds = new Map<string, string>();
+
+  // ── Delete ──────────────────────────────────────────────────────
+  for (const op of plan.operations) {
+    if (
+      op.section === 'quizQuestions' &&
+      !isOptionOperation(op) &&
+      op.kind === 'delete' &&
+      op.entityId
+    ) {
+      await tx.quizQuestion.delete({ where: { id: op.entityId } });
+      return { createdIds };
+    }
+  }
+
+  // ── Create ──────────────────────────────────────────────────────
+  for (const op of plan.operations) {
+    if (
+      op.section === 'quizQuestions' &&
+      !isOptionOperation(op) &&
+      op.kind === 'create'
+    ) {
+      const snap = op.after as QuizQuestionSnapshot;
+      const stageId =
+        snap.stageId ??
+        (ctx?.contextType === 'PATHWAY_STAGE' ? ctx.contextId : undefined);
+      if (!stageId) {
+        throw new Error('QUIZ_QUESTION apply: no stageId in snapshot or ctx');
+      }
+
+      let quiz = await tx.stageQuiz.findUnique({
+        where: { stageId },
+        select: { id: true },
+      });
+      if (!quiz) {
+        quiz = await tx.stageQuiz.create({
+          data: { stageId },
+          select: { id: true },
+        });
+      }
+
+      const created = await tx.quizQuestion.create({
+        data: {
+          quizId: quiz.id,
+          prompt: snap.prompt,
+          order: snap.order,
+          correctIndex: snap.correctIndex,
+          stepId: snap.stepId ?? null,
+        },
+        select: { id: true },
+      });
+
+      if (Array.isArray(snap.options) && snap.options.length > 0) {
+        await tx.quizOption.createMany({
+          data: snap.options.map((o) => ({
+            questionId: created.id,
+            text: o.text,
+            order: o.order,
+          })),
+        });
+      }
+
+      const tempId = snap.id ?? op.entityId;
+      if (tempId) createdIds.set(tempId, created.id);
+      return { createdIds };
+    }
+  }
+
+  // ── Update ──────────────────────────────────────────────────────
   const data: Record<string, unknown> = {};
   for (const op of plan.operations) {
     // Only editable fields are written, so order and quizId can never reach
@@ -87,5 +159,5 @@ export async function applyQuizQuestionPlan(
 
   await applyOptionOperations(tx, plan.operations, contentId);
 
-  return { createdIds: new Map() };
+  return { createdIds };
 }

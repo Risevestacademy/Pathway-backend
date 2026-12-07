@@ -7,6 +7,7 @@ import type {
 import { makeTxMock, type TxMock } from '../../__test__/helpers/mocks';
 import { REORDER_OFFSET } from '../../envelope/reorder';
 import { applyQuizQuestionPlan } from './quiz-question.apply';
+import type { QuizQuestionSnapshot } from './quiz-question.types';
 
 const asTx = (t: TxMock): Prisma.TransactionClient =>
   t as unknown as Prisma.TransactionClient;
@@ -58,6 +59,136 @@ describe('applyQuizQuestionPlan', () => {
     expect(t.quizOption.update).not.toHaveBeenCalled();
     expect(t.quizOption.delete).not.toHaveBeenCalled();
     expect(result.createdIds).toEqual(new Map());
+  });
+
+  describe('create', () => {
+    const createSnapshot: QuizQuestionSnapshot = {
+      schemaVersion: 1,
+      id: 'new-1',
+      stageId: 'stage-1',
+      prompt: 'What is 2 + 2?',
+      stepId: 'step-1',
+      order: 1,
+      correctIndex: 1,
+      options: [
+        { id: 'new-2', text: '3', order: 0 },
+        { id: 'new-3', text: '4', order: 1 },
+      ],
+    };
+
+    it('reuses an existing StageQuiz, creates the question and options, and records createdIds', async () => {
+      const t = makeTxMock();
+      t.stageQuiz.findUnique.mockResolvedValue({
+        id: 'quiz-existing',
+      } as never);
+      t.quizQuestion.create.mockResolvedValue({ id: 'real-q-1' } as never);
+      t.quizOption.createMany.mockResolvedValue({ count: 2 } as never);
+
+      const result = await applyQuizQuestionPlan(
+        asTx(t),
+        plan([
+          {
+            kind: 'create',
+            section: 'quizQuestions',
+            entityId: 'new-1',
+            after: createSnapshot,
+          },
+        ]),
+        'new-1',
+      );
+
+      expect(t.stageQuiz.findUnique).toHaveBeenCalledWith({
+        where: { stageId: 'stage-1' },
+        select: { id: true },
+      });
+      expect(t.stageQuiz.create).not.toHaveBeenCalled();
+      expect(t.quizQuestion.create).toHaveBeenCalledWith({
+        data: {
+          quizId: 'quiz-existing',
+          prompt: 'What is 2 + 2?',
+          order: 1,
+          correctIndex: 1,
+          stepId: 'step-1',
+        },
+        select: { id: true },
+      });
+      expect(t.quizOption.createMany).toHaveBeenCalledWith({
+        data: [
+          { questionId: 'real-q-1', text: '3', order: 0 },
+          { questionId: 'real-q-1', text: '4', order: 1 },
+        ],
+      });
+      expect(result.createdIds).toEqual(new Map([['new-1', 'real-q-1']]));
+    });
+
+    it('creates a StageQuiz when none exists for the stage (falling back to ctx)', async () => {
+      const t = makeTxMock();
+      t.stageQuiz.findUnique.mockResolvedValue(null as never);
+      t.stageQuiz.create.mockResolvedValue({ id: 'quiz-created' } as never);
+      t.quizQuestion.create.mockResolvedValue({ id: 'real-q-2' } as never);
+      t.quizOption.createMany.mockResolvedValue({ count: 2 } as never);
+
+      const { stageId: _omitted, ...withoutStageId } = createSnapshot;
+      const result = await applyQuizQuestionPlan(
+        asTx(t),
+        plan([
+          {
+            kind: 'create',
+            section: 'quizQuestions',
+            entityId: 'new-1',
+            after: { ...withoutStageId, stepId: null },
+          },
+        ]),
+        'new-1',
+        { contextType: 'PATHWAY_STAGE', contextId: 'stage-from-ctx' },
+      );
+
+      expect(t.stageQuiz.findUnique).toHaveBeenCalledWith({
+        where: { stageId: 'stage-from-ctx' },
+        select: { id: true },
+      });
+      expect(t.stageQuiz.create).toHaveBeenCalledWith({
+        data: { stageId: 'stage-from-ctx' },
+        select: { id: true },
+      });
+      expect(t.quizQuestion.create).toHaveBeenCalledWith({
+        data: {
+          quizId: 'quiz-created',
+          prompt: 'What is 2 + 2?',
+          order: 1,
+          correctIndex: 1,
+          stepId: null,
+        },
+        select: { id: true },
+      });
+      expect(result.createdIds).toEqual(new Map([['new-1', 'real-q-2']]));
+    });
+  });
+
+  describe('delete', () => {
+    it('deletes the QuizQuestion row and returns empty createdIds', async () => {
+      const t = makeTxMock();
+      t.quizQuestion.delete.mockResolvedValue({} as never);
+
+      const result = await applyQuizQuestionPlan(
+        asTx(t),
+        plan([
+          {
+            kind: 'delete',
+            section: 'quizQuestions',
+            entityId: 'question-1',
+          },
+        ]),
+        'question-1',
+      );
+
+      expect(t.quizQuestion.delete).toHaveBeenCalledTimes(1);
+      expect(t.quizQuestion.delete).toHaveBeenCalledWith({
+        where: { id: 'question-1' },
+      });
+      expect(t.quizQuestion.update).not.toHaveBeenCalled();
+      expect(result.createdIds.size).toBe(0);
+    });
   });
 
   describe('options', () => {
