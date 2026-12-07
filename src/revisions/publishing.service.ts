@@ -1974,7 +1974,7 @@ export const decodeCursor = (
 // Small helpers
 // ─────────────────────────────────────────────────────────────────────
 
-function displayName(
+export function displayName(
   profile:
     { firstName: string | null; lastName: string | null } | null | undefined,
 ): string | null {
