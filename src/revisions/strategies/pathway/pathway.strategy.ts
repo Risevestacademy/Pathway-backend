@@ -19,16 +19,21 @@ import { buildPathwayPlan } from './pathway.plan';
 import type { LivePathwayForPlan, PathwaySnapshot } from './pathway.types';
 
 /**
- * Owns the Pathway row (title, description) and nothing else. Stages, steps
- * and their ordering belong to other aggregates. Update-only: no moves, no
- * link-sets, no cross-aggregate writes.
+ * Owns the Pathway row (title, description) as well as atomic stage and step
+ * ordering (via `stageOrder` and `stepOrder`). Stage/step creation and deletion
+ * still belong to `PATHWAY_STAGE` and `PATHWAY_STEP`.
  */
 export class PathwayRevisionStrategy implements RevisionStrategy<PathwaySnapshot> {
   readonly contentType = 'PATHWAY' as const;
   readonly contentTypeLabel = 'Pathway';
   readonly sectionLabel = 'Pathway';
   readonly fieldLabels = PATHWAY_STRATEGY_FIELD_LABELS;
-  readonly tempIdFields: readonly TempIdField[] = [];
+  readonly tempIdFields: readonly TempIdField[] = [
+    { path: 'id', kind: 'scalar' },
+    { path: 'careerId', kind: 'scalar' },
+    { path: 'stageOrder', kind: 'array' },
+    { path: 'stepOrder', kind: 'array' },
+  ];
 
   validate(snapshot: PathwaySnapshot): string[] {
     return findSnapshotProblems(snapshot);
@@ -51,22 +56,14 @@ export class PathwayRevisionStrategy implements RevisionStrategy<PathwaySnapshot
     _baseVersion: number,
     context?: PlanContext,
   ): RevisionPlan {
-    if (!live) {
-      return {
-        operations: [],
-        blockers: [
-          {
-            code: 'PATHWAY_NOT_FOUND',
-            message: 'Pathway not found',
-            section: 'pathway',
-          },
-        ],
-        advisories: [],
-        stale: false,
-      };
-    }
-
-    const built = buildPathwayPlan({ live, snapshot, context });
+    const careerIdFromCtx =
+      context?.contextType === 'CAREER' ? context.contextId : undefined;
+    const built = buildPathwayPlan({
+      live,
+      snapshot,
+      context,
+      careerIdFromCtx,
+    });
     return {
       operations: built.operations,
       blockers: built.blockers,
@@ -88,8 +85,9 @@ export class PathwayRevisionStrategy implements RevisionStrategy<PathwaySnapshot
     plan: RevisionPlan,
     _live: LivePathwayForPlan | null,
     contentId: string,
+    _ctx?: PlanContext,
   ): Promise<ApplyResult> {
-    return applyPathwayPlan(tx, plan, contentId);
+    return applyPathwayPlan(tx, plan, contentId, _ctx);
   }
 
   isStale(baseVersion: number, currentVersion: number): boolean {
@@ -102,11 +100,16 @@ export class PathwayRevisionStrategy implements RevisionStrategy<PathwaySnapshot
     return typeof title === 'string' && title.length > 0 ? title : 'Unknown';
   }
 
-  nestedRootsTouched(_plan: RevisionPlan): ContentRef[] {
-    // When step reordering moves from the step strategy to the pathway
-    // strategy (a later ticket), this returns ContentRef[] for each reordered
-    // PATHWAY_STEP whose version the apply bumps. For now, step order is not
-    // editable (see 7.1).
-    return [];
+  nestedRootsTouched(plan: RevisionPlan): ContentRef[] {
+    const refs: ContentRef[] = [];
+    for (const op of plan.operations) {
+      if (op.kind === 'move' && op.section === 'stages' && op.entityId) {
+        refs.push({ contentType: 'PATHWAY_STAGE', contentId: op.entityId });
+      }
+      if (op.kind === 'move' && op.section === 'steps' && op.entityId) {
+        refs.push({ contentType: 'PATHWAY_STEP', contentId: op.entityId });
+      }
+    }
+    return refs;
   }
 }

@@ -25,13 +25,14 @@ const liveFromSnapshot = (
   s: PathwayStepTaskSnapshot,
 ): LivePathwayStepTaskForPlan => ({
   id: 'task-1',
-  stepId: 'step-1',
+  stepId: s.stepId ?? 'step-1',
   title: s.title,
   goal: s.goal,
   estimatedWeeks: s.estimatedWeeks,
   order: s.order,
   whatToMake: [...s.whatToMake],
   hints: [...s.hints],
+  progressCount: 0,
 });
 
 const taskSeed: ConformanceSeed<
@@ -39,7 +40,11 @@ const taskSeed: ConformanceSeed<
   LivePathwayStepTaskForPlan
 > = {
   contentId: 'task-1',
-  validSnapshot: () => baseSnapshot(),
+  validSnapshot: () => ({
+    ...baseSnapshot(),
+    id: 'task-1',
+    stepId: 'step-1',
+  }),
   invalidSnapshot: () => ({ ...baseSnapshot(), goal: '' }),
   liveMatching: (snapshot) => liveFromSnapshot(snapshot),
   liveWithOneFieldChanged: (snapshot) => ({
@@ -48,7 +53,41 @@ const taskSeed: ConformanceSeed<
   }),
   makeTx: () => makeTxMock(),
   seedLive: (t, live) => {
-    t.pathwayStepTask.findUnique.mockResolvedValue(live as never);
+    if (!live) {
+      t.pathwayStepTask.findUnique.mockResolvedValue(null as never);
+      return;
+    }
+    t.pathwayStepTask.findUnique.mockResolvedValue({
+      id: live.id,
+      stepId: live.stepId,
+      title: live.title,
+      goal: live.goal,
+      estimatedWeeks: live.estimatedWeeks,
+      order: live.order,
+      whatToMake: live.whatToMake,
+      hints: live.hints,
+      _count: { completions: live.progressCount },
+    } as never);
+  },
+  createSnapshot: () => ({
+    ...baseSnapshot(),
+    id: 'new-1',
+    stepId: 'step-1',
+  }),
+  deleteSnapshot: (live) => ({
+    ...baseSnapshot(),
+    id: live.id,
+    deleted: true,
+  }),
+  makeCreateTx: () => {
+    const t = makeTxMock();
+    t.pathwayStepTask.create.mockResolvedValue({ id: 'real-1' } as never);
+    return t;
+  },
+  makeDeleteTx: () => {
+    const t = makeTxMock();
+    t.pathwayStepTask.delete.mockResolvedValue({} as never);
+    return t;
   },
 };
 
@@ -135,6 +174,17 @@ describe('PathwayStepTaskRevisionStrategy', () => {
         'hints: must be a list of strings',
       ]);
     });
+
+    it('accepts a delete snapshot without checking fields', () => {
+      expect(
+        strategy.validate({
+          ...baseSnapshot(),
+          title: '',
+          id: 'task-1',
+          deleted: true,
+        }),
+      ).toEqual([]);
+    });
   });
 
   describe('plan', () => {
@@ -213,8 +263,11 @@ describe('PathwayStepTaskRevisionStrategy', () => {
     });
   });
 
-  it('declares no temp-id fields and touches no nested roots', () => {
-    expect(strategy.tempIdFields).toEqual([]);
+  it('declares temp-id fields for id and stepId and touches no nested roots', () => {
+    expect(strategy.tempIdFields).toEqual([
+      { path: 'id', kind: 'scalar' },
+      { path: 'stepId', kind: 'scalar' },
+    ]);
     expect(strategy.nestedRootsTouched(emptyPlan)).toEqual([]);
   });
 });

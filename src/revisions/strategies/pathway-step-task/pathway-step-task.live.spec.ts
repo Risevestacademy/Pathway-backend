@@ -10,15 +10,37 @@ const asTx = (t: TxMock): Prisma.TransactionClient =>
   t as unknown as Prisma.TransactionClient;
 
 describe('loadLivePathwayStepTask', () => {
-  it('queries the PathwayStepTask row by id with no include', async () => {
+  it('queries the PathwayStepTask row by id with completions count', async () => {
     const t = makeTxMock();
-    t.pathwayStepTask.findUnique.mockResolvedValue({ id: 'task-1' } as never);
+    t.pathwayStepTask.findUnique.mockResolvedValue({
+      id: 'task-1',
+      stepId: 'step-1',
+      title: 'Build a login screen',
+      goal: 'Practice navigation and forms',
+      estimatedWeeks: 2,
+      order: 1,
+      whatToMake: ['a'],
+      hints: [],
+      _count: { completions: 3 },
+    } as never);
 
-    await loadLivePathwayStepTask(asTx(t), 'task-1');
+    const result = await loadLivePathwayStepTask(asTx(t), 'task-1');
 
     expect(t.pathwayStepTask.findUnique).toHaveBeenCalledTimes(1);
     expect(t.pathwayStepTask.findUnique).toHaveBeenCalledWith({
       where: { id: 'task-1' },
+      include: { _count: { select: { completions: true } } },
+    });
+    expect(result).toEqual({
+      id: 'task-1',
+      stepId: 'step-1',
+      title: 'Build a login screen',
+      goal: 'Practice navigation and forms',
+      estimatedWeeks: 2,
+      order: 1,
+      whatToMake: ['a'],
+      hints: [],
+      progressCount: 3,
     });
   });
 

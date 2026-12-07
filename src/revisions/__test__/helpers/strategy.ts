@@ -72,8 +72,8 @@ export const fakeResourceStrategy = makeFakeStrategy({
 let registered = false;
 
 /**
- * Register the shared fakes in the production registry. Idempotent across
- * Jest module reloads (the registry throws on duplicate registration).
+- Register the shared fakes in the production registry. Idempotent across
+- Jest module reloads (the registry throws on duplicate registration).
  */
 export const registerTestStrategies = (): void => {
   if (registered) return;

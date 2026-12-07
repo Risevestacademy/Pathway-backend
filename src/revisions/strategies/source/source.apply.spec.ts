@@ -60,4 +60,64 @@ describe('applySourcePlan', () => {
     expect(t.source.update).not.toHaveBeenCalled();
     expect(result.createdIds).toEqual(new Map());
   });
+
+  it('creates a source and maps its temp ID to the created ID', async () => {
+    const t = makeTxMock();
+    t.source.create.mockResolvedValue({ id: 'real-1' } as never);
+
+    const result = await applySourcePlan(
+      asTx(t),
+      plan([
+        {
+          kind: 'create',
+          section: 'sources',
+          entityId: 'new-1',
+          after: {
+            schemaVersion: 1,
+            id: 'new-1',
+            name: 'O*NET',
+            url: 'https://www.onetonline.org',
+            lastCheckedAt: '2026-01-01T00:00:00.000Z',
+          },
+        },
+      ]),
+      'new-1',
+    );
+
+    expect(t.source.create).toHaveBeenCalledTimes(1);
+    expect(t.source.create).toHaveBeenCalledWith({
+      data: {
+        name: 'O*NET',
+        url: 'https://www.onetonline.org',
+        lastCheckedAt: '2026-01-01T00:00:00.000Z',
+      },
+      select: { id: true },
+    });
+    expect(result.createdIds).toEqual(new Map([['new-1', 'real-1']]));
+  });
+
+  it('deletes a source and returns empty createdIds', async () => {
+    const t = makeTxMock();
+    t.source.delete.mockResolvedValue({} as never);
+
+    const result = await applySourcePlan(
+      asTx(t),
+      plan([
+        {
+          kind: 'delete',
+          section: 'sources',
+          entityId: 'source-1',
+          before: { id: 'source-1', name: 'Bureau of Labor Statistics' },
+        },
+      ]),
+      'source-1',
+    );
+
+    expect(t.source.delete).toHaveBeenCalledTimes(1);
+    expect(t.source.delete).toHaveBeenCalledWith({
+      where: { id: 'source-1' },
+    });
+    expect(t.source.update).not.toHaveBeenCalled();
+    expect(result.createdIds.size).toBe(0);
+  });
 });

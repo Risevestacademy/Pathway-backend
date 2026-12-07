@@ -5,7 +5,23 @@ export async function loadLivePathwayStage(
   tx: Prisma.TransactionClient,
   stageId: string,
 ): Promise<LivePathwayStageForPlan | null> {
-  return tx.pathwayStage.findUnique({ where: { id: stageId } });
+  const stage = await tx.pathwayStage.findUnique({
+    where: { id: stageId },
+    include: {
+      _count: { select: { steps: true } },
+      quiz: { select: { id: true } },
+    },
+  });
+  if (!stage) return null;
+  return {
+    id: stage.id,
+    pathwayId: stage.pathwayId,
+    title: stage.title,
+    description: stage.description,
+    order: stage.order,
+    stepCount: stage._count.steps,
+    hasQuiz: stage.quiz !== null,
+  };
 }
 
 export async function lockPathwayStage(

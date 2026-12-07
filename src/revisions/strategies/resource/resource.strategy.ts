@@ -3,6 +3,7 @@ import type {
   ApplyResult,
   ContentRef,
   DiffContext,
+  PlanContext,
   RevisionPlan,
   RevisionStrategy,
   SectionChanges,
@@ -22,7 +23,9 @@ export class ResourceRevisionStrategy implements RevisionStrategy<ResourceSnapsh
   readonly contentTypeLabel = 'Resource';
   readonly sectionLabel = 'Resources';
   readonly fieldLabels = RESOURCE_STRATEGY_FIELD_LABELS;
-  readonly tempIdFields: readonly TempIdField[] = [];
+  readonly tempIdFields: readonly TempIdField[] = [
+    { path: 'id', kind: 'scalar' },
+  ];
 
   validate(snapshot: ResourceSnapshot): string[] {
     return findSnapshotProblems(snapshot);
@@ -43,22 +46,8 @@ export class ResourceRevisionStrategy implements RevisionStrategy<ResourceSnapsh
     live: LiveResourceForPlan | null,
     snapshot: ResourceSnapshot,
     _baseVersion: number,
+    _ctx?: PlanContext,
   ): RevisionPlan {
-    if (!live) {
-      return {
-        operations: [],
-        blockers: [
-          {
-            code: 'RESOURCE_NOT_FOUND',
-            message: 'Resource not found',
-            section: 'resources',
-          },
-        ],
-        advisories: [],
-        stale: false,
-      };
-    }
-
     const built = buildResourcePlan({ live, snapshot });
     return {
       operations: built.operations,
@@ -81,8 +70,9 @@ export class ResourceRevisionStrategy implements RevisionStrategy<ResourceSnapsh
     plan: RevisionPlan,
     _live: LiveResourceForPlan | null,
     contentId: string,
+    _ctx?: PlanContext,
   ): Promise<ApplyResult> {
-    return applyResourcePlan(tx, plan, contentId);
+    return applyResourcePlan(tx, plan, contentId, _ctx);
   }
 
   isStale(baseVersion: number, currentVersion: number): boolean {

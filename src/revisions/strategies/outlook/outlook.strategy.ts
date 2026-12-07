@@ -24,7 +24,10 @@ export class OutlookRevisionStrategy implements RevisionStrategy<OutlookSnapshot
   readonly contentTypeLabel = 'Outlook';
   readonly sectionLabel = 'Outlook';
   readonly fieldLabels = OUTLOOK_STRATEGY_FIELD_LABELS;
-  readonly tempIdFields: readonly TempIdField[] = [];
+  readonly tempIdFields: readonly TempIdField[] = [
+    { path: 'id', kind: 'scalar' },
+    { path: 'careerId', kind: 'scalar' },
+  ];
 
   validate(snapshot: OutlookSnapshot): string[] {
     return findSnapshotProblems(snapshot);
@@ -47,25 +50,13 @@ export class OutlookRevisionStrategy implements RevisionStrategy<OutlookSnapshot
     _baseVersion: number,
     context?: PlanContext,
   ): RevisionPlan {
-    if (!live) {
-      return {
-        operations: [],
-        blockers: [
-          {
-            code: 'OUTLOOK_NOT_FOUND',
-            message: 'Outlook not found',
-            section: 'outlook',
-          },
-        ],
-        advisories: [],
-        stale: false,
-      };
-    }
-
+    const careerIdFromCtx =
+      context?.contextType === 'CAREER' ? context.contextId : undefined;
     const built = buildOutlookPlan({
       live,
       snapshot,
-      careerId: context?.careerId,
+      context,
+      careerIdFromCtx,
     });
     return {
       operations: built.operations,
@@ -88,8 +79,9 @@ export class OutlookRevisionStrategy implements RevisionStrategy<OutlookSnapshot
     plan: RevisionPlan,
     _live: LiveOutlookForPlan | null,
     contentId: string,
+    _ctx?: PlanContext,
   ): Promise<ApplyResult> {
-    return applyOutlookPlan(tx, plan, contentId);
+    return applyOutlookPlan(tx, plan, contentId, _ctx);
   }
 
   isStale(baseVersion: number, currentVersion: number): boolean {

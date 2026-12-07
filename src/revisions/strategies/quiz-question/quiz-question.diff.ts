@@ -50,6 +50,12 @@ const optionTitle = (
   );
 };
 
+const promptOf = (value: unknown): string | undefined => {
+  if (!value || typeof value !== 'object') return undefined;
+  const prompt = (value as Record<string, unknown>).prompt;
+  return typeof prompt === 'string' && prompt.length > 0 ? prompt : undefined;
+};
+
 export function quizQuestionDiffSections(
   plan: RevisionPlan,
   snapshot: QuizQuestionSnapshot,
@@ -57,6 +63,12 @@ export function quizQuestionDiffSections(
 ): SectionChanges[] {
   const operations = plan.operations.filter(
     (op) => op.section === 'quizQuestions',
+  );
+  const questionCreates = operations.filter(
+    (op) => !isOptionOperation(op) && op.kind === 'create',
+  );
+  const questionDeletes = operations.filter(
+    (op) => !isOptionOperation(op) && op.kind === 'delete',
   );
   const questionUpdates = operations.filter(
     (op) => !isOptionOperation(op) && op.kind === 'update' && op.field,
@@ -67,6 +79,23 @@ export function quizQuestionDiffSections(
   const added: EntityRef[] = [];
   const removed: EntityRef[] = [];
   const moved: MovedEntity[] = [];
+
+  for (const op of questionCreates) {
+    added.push({
+      id: op.entityId ?? '',
+      title: promptOf(op.after) ?? entityTitle,
+    });
+  }
+
+  for (const op of questionDeletes) {
+    removed.push({
+      id: op.entityId ?? '',
+      title:
+        entityTitle !== 'Unknown'
+          ? entityTitle
+          : (promptOf(op.before) ?? 'Unknown'),
+    });
+  }
 
   if (questionUpdates.length > 0) {
     changed.push({

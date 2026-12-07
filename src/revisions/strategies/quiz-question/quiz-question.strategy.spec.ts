@@ -13,6 +13,7 @@ import type {
 } from './quiz-question.types';
 
 const STEP_ID = '7f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b';
+const STAGE_ID = '11111111-2222-4333-8444-555555555555';
 
 const baseSnapshot = (): QuizQuestionSnapshot => ({
   schemaVersion: 1,
@@ -42,6 +43,7 @@ const liveFromSnapshot = (
     text: option.text,
     order: option.order,
   })),
+  attemptCount: 0,
 });
 
 const questionSeed: ConformanceSeed<
@@ -49,7 +51,12 @@ const questionSeed: ConformanceSeed<
   LiveQuizQuestionForPlan
 > = {
   contentId: 'question-1',
-  validSnapshot: () => baseSnapshot(),
+  validSnapshot: () => ({
+    ...baseSnapshot(),
+    id: 'question-1',
+    stageId: STAGE_ID,
+    stepId: STEP_ID,
+  }),
   invalidSnapshot: () => ({ ...baseSnapshot(), prompt: '' }),
   liveMatching: (snapshot) => liveFromSnapshot(snapshot),
   liveWithOneFieldChanged: (snapshot) => ({
@@ -58,7 +65,40 @@ const questionSeed: ConformanceSeed<
   }),
   makeTx: () => makeTxMock(),
   seedLive: (t, live) => {
-    t.quizQuestion.findUnique.mockResolvedValue(live as never);
+    if (!live) {
+      t.quizQuestion.findUnique.mockResolvedValue(null as never);
+      return;
+    }
+    t.quizQuestion.findUnique.mockResolvedValue({
+      ...live,
+      quiz: { _count: { attempts: live.attemptCount } },
+    } as never);
+  },
+  createSnapshot: () => ({
+    ...baseSnapshot(),
+    id: 'new-1',
+    stageId: STAGE_ID,
+    options: [
+      { id: 'new-2', text: 'A', order: 0 },
+      { id: 'new-3', text: 'B', order: 1 },
+    ],
+  }),
+  deleteSnapshot: (live) => ({
+    ...baseSnapshot(),
+    id: live.id,
+    deleted: true,
+  }),
+  makeCreateTx: () => {
+    const t = makeTxMock();
+    t.stageQuiz.findUnique.mockResolvedValue({ id: 'quiz-1' } as never);
+    t.quizQuestion.create.mockResolvedValue({ id: 'real-1' } as never);
+    t.quizOption.createMany.mockResolvedValue({ count: 2 } as never);
+    return t;
+  },
+  makeDeleteTx: () => {
+    const t = makeTxMock();
+    t.quizQuestion.delete.mockResolvedValue({} as never);
+    return t;
   },
 };
 
@@ -122,6 +162,17 @@ describe('QuizQuestionRevisionStrategy', () => {
       expect(strategy.validate({ ...baseSnapshot(), stepId: STEP_ID })).toEqual(
         [],
       );
+    });
+
+    it('accepts a delete snapshot without checking fields', () => {
+      expect(
+        strategy.validate({
+          ...baseSnapshot(),
+          prompt: '',
+          id: 'question-1',
+          deleted: true,
+        }),
+      ).toEqual([]);
     });
 
     it('reports a missing or non-integer correctIndex', () => {
@@ -205,6 +256,52 @@ describe('QuizQuestionRevisionStrategy', () => {
   });
 
   describe('diff', () => {
+    it('renders a created question in added without leaking correctIndex', async () => {
+      const snapshot: QuizQuestionSnapshot = {
+        ...baseSnapshot(),
+        id: 'new-1',
+        stageId: STAGE_ID,
+        prompt: 'What is HTTP?',
+        correctIndex: 2,
+      };
+      const plan = strategy.plan(null, snapshot, 0);
+      const sections = await strategy.diff(plan, snapshot, ctx);
+
+      expect(sections).toEqual([
+        {
+          section: 'quizQuestions',
+          contentType: 'QUIZ_QUESTION',
+          changed: [],
+          added: [{ id: 'new-1', title: 'What is HTTP?' }],
+          removed: [],
+          moved: [],
+        },
+      ]);
+      expect(JSON.stringify(sections)).not.toContain('correctIndex');
+    });
+
+    it('renders a deleted question in removed', async () => {
+      const live = liveFromSnapshot(baseSnapshot());
+      const snapshot: QuizQuestionSnapshot = {
+        ...baseSnapshot(),
+        id: live.id,
+        prompt: '',
+        deleted: true,
+      };
+      const plan = strategy.plan(live, snapshot, 0);
+
+      expect(await strategy.diff(plan, snapshot, ctx)).toEqual([
+        {
+          section: 'quizQuestions',
+          contentType: 'QUIZ_QUESTION',
+          changed: [],
+          added: [],
+          removed: [{ id: 'question-1', title: 'Q' }],
+          moved: [],
+        },
+      ]);
+    });
+
     it('labels a prompt change under the question title', async () => {
       const live = liveFromSnapshot(baseSnapshot());
       const snapshot = {
@@ -380,8 +477,12 @@ describe('QuizQuestionRevisionStrategy', () => {
     });
   });
 
-  it('declares no temp-id fields and touches no nested roots', () => {
-    expect(strategy.tempIdFields).toEqual([]);
+  it('declares temp-id fields and touches no nested roots', () => {
+    expect(strategy.tempIdFields).toEqual([
+      { path: 'id', kind: 'scalar' },
+      { path: 'stageId', kind: 'scalar' },
+      { path: 'stepId', kind: 'scalar' },
+    ]);
     expect(strategy.nestedRootsTouched(emptyPlan)).toEqual([]);
   });
 });

@@ -1,14 +1,17 @@
 import type { Prisma } from '../../../generated/prisma/client';
 import type { LiveQuizQuestionForPlan } from './quiz-question.types';
 
-// Options are loaded here so option editing doesn't change the query
+// Options and quiz attempt count are loaded here in one query
 export async function loadLiveQuizQuestion(
   tx: Prisma.TransactionClient,
   questionId: string,
 ): Promise<LiveQuizQuestionForPlan | null> {
   const question = await tx.quizQuestion.findUnique({
     where: { id: questionId },
-    include: { options: { orderBy: { order: 'asc' } } },
+    include: {
+      options: { orderBy: { order: 'asc' } },
+      quiz: { select: { _count: { select: { attempts: true } } } },
+    },
   });
   if (!question) return null;
 
@@ -24,6 +27,7 @@ export async function loadLiveQuizQuestion(
       text,
       order,
     })),
+    attemptCount: question.quiz._count.attempts,
   };
 }
 

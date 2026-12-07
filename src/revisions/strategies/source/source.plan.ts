@@ -1,4 +1,8 @@
-import type { PlanBlocker, PlanOperation } from '../../envelope/strategy.types';
+import {
+  isTempId,
+  type PlanBlocker,
+  type PlanOperation,
+} from '../../envelope/strategy.types';
 import {
   compareFields,
   missingRequiredFields,
@@ -25,11 +29,75 @@ export function planSourceFields(
 }
 
 export function buildSourcePlan(args: {
-  live: LiveSourceForPlan;
+  live: LiveSourceForPlan | null;
   snapshot: SourceSnapshot;
 }): { operations: PlanOperation[]; blockers: PlanBlocker[] } {
+  const { live, snapshot } = args;
   const operations: PlanOperation[] = [];
   const blockers: PlanBlocker[] = [];
-  planSourceFields(args.live, args.snapshot, operations, blockers);
+
+  // ── Delete ──────────────────────────────────────────────────────
+  if (snapshot.deleted === true) {
+    if (!live) {
+      blockers.push({
+        code: 'SOURCE_NOT_FOUND',
+        message: 'Cannot delete a source that does not exist',
+        section: 'sources',
+        entityId: snapshot.id,
+      });
+      return { operations, blockers };
+    }
+    // TODO: block on SOURCE_USED_BY_OUTLOOK when the advisory lands.
+    operations.push({
+      kind: 'delete',
+      section: 'sources',
+      entityId: live.id,
+      before: live,
+    });
+    return { operations, blockers };
+  }
+
+  // ── Create ──────────────────────────────────────────────────────
+  if (snapshot.id !== undefined && isTempId(snapshot.id)) {
+    if (live) {
+      blockers.push({
+        code: 'SOURCE_TEMP_ID_WITH_LIVE_ROW',
+        message: 'A temp-id source must not have a live row',
+        section: 'sources',
+        entityId: snapshot.id,
+      });
+      return { operations, blockers };
+    }
+    for (const entry of missingRequiredFields(SOURCE_FIELD_CONFIG, snapshot)) {
+      blockers.push({
+        code: 'MISSING_SOURCE_FIELD',
+        message: `Source field "${entry.field}" is required`,
+        section: 'sources',
+        entityId: snapshot.id,
+      });
+    }
+    if (blockers.length === 0) {
+      operations.push({
+        kind: 'create',
+        section: 'sources',
+        entityId: snapshot.id,
+        after: snapshot,
+      });
+    }
+    return { operations, blockers };
+  }
+
+  // ── Update ──────────────────────────────────────────────────────
+  if (!live) {
+    blockers.push({
+      code: 'SOURCE_NOT_FOUND',
+      message: 'Source not found',
+      section: 'sources',
+      ...(snapshot.id ? { entityId: snapshot.id } : {}),
+    });
+    return { operations, blockers };
+  }
+
+  planSourceFields(live, snapshot, operations, blockers);
   return { operations, blockers };
 }

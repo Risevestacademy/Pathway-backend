@@ -22,7 +22,10 @@ function currencyProblems({
     : ['certificationCurrency: must be a three-letter ISO 4217 code'];
 }
 
-export const findSnapshotProblems = (snapshot: ResourceSnapshot): string[] => [
-  ...findFieldProblems(RESOURCE_FIELD_CONFIG, snapshot),
-  ...currencyProblems(snapshot),
-];
+export const findSnapshotProblems = (snapshot: ResourceSnapshot): string[] => {
+  if (snapshot.deleted === true) return [];
+  return [
+    ...findFieldProblems(RESOURCE_FIELD_CONFIG, snapshot),
+    ...currencyProblems(snapshot),
+  ];
+};

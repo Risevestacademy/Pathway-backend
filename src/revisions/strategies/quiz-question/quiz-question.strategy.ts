@@ -3,6 +3,7 @@ import type {
   ApplyResult,
   ContentRef,
   DiffContext,
+  PlanContext,
   RevisionPlan,
   RevisionStrategy,
   SectionChanges,
@@ -38,7 +39,11 @@ export class QuizQuestionRevisionStrategy implements RevisionStrategy<QuizQuesti
   readonly contentTypeLabel = 'Quiz Question';
   readonly sectionLabel = 'Quiz Questions';
   readonly fieldLabels = QUIZ_QUESTION_STRATEGY_FIELD_LABELS;
-  readonly tempIdFields: readonly TempIdField[] = [];
+  readonly tempIdFields: readonly TempIdField[] = [
+    { path: 'id', kind: 'scalar' },
+    { path: 'stageId', kind: 'scalar' },
+    { path: 'stepId', kind: 'scalar' },
+  ];
 
   validate(snapshot: QuizQuestionSnapshot): string[] {
     return findSnapshotProblems(snapshot);
@@ -59,23 +64,9 @@ export class QuizQuestionRevisionStrategy implements RevisionStrategy<QuizQuesti
     live: LiveQuizQuestionForPlan | null,
     snapshot: QuizQuestionSnapshot,
     _baseVersion: number,
+    ctx?: PlanContext,
   ): RevisionPlan {
-    if (!live) {
-      return {
-        operations: [],
-        blockers: [
-          {
-            code: 'QUIZ_QUESTION_NOT_FOUND',
-            message: 'Quiz question not found',
-            section: 'quizQuestions',
-          },
-        ],
-        advisories: [],
-        stale: false,
-      };
-    }
-
-    const built = buildQuizQuestionPlan({ live, snapshot });
+    const built = buildQuizQuestionPlan({ live, snapshot, context: ctx });
     return {
       operations: built.operations,
       blockers: built.blockers,
@@ -97,8 +88,9 @@ export class QuizQuestionRevisionStrategy implements RevisionStrategy<QuizQuesti
     plan: RevisionPlan,
     _live: LiveQuizQuestionForPlan | null,
     contentId: string,
+    ctx?: PlanContext,
   ): Promise<ApplyResult> {
-    return applyQuizQuestionPlan(tx, plan, contentId);
+    return applyQuizQuestionPlan(tx, plan, contentId, ctx);
   }
 
   isStale(baseVersion: number, currentVersion: number): boolean {

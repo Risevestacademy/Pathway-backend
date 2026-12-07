@@ -35,7 +35,7 @@ const baseSnapshot = (): OutlookSnapshot => ({
 
 const liveFromSnapshot = (s: OutlookSnapshot): LiveOutlookForPlan => ({
   id: 'outlook-1',
-  careerId: 'career-1',
+  careerId: s.careerId ?? 'career-1',
   type: s.type,
   geography: s.geography,
   sourceId: s.sourceId,
@@ -57,7 +57,11 @@ const liveFromSnapshot = (s: OutlookSnapshot): LiveOutlookForPlan => ({
 
 const outlookSeed: ConformanceSeed<OutlookSnapshot, LiveOutlookForPlan> = {
   contentId: 'outlook-1',
-  validSnapshot: () => baseSnapshot(),
+  validSnapshot: () => ({
+    ...baseSnapshot(),
+    id: 'outlook-1',
+    careerId: 'conformance-context-id',
+  }),
   invalidSnapshot: () => ({ ...baseSnapshot(), geography: '' }),
   liveMatching: (snapshot) => liveFromSnapshot(snapshot),
   liveWithOneFieldChanged: (snapshot) => ({
@@ -67,6 +71,26 @@ const outlookSeed: ConformanceSeed<OutlookSnapshot, LiveOutlookForPlan> = {
   makeTx: () => makeTxMock(),
   seedLive: (t, live) => {
     t.outlookData.findUnique.mockResolvedValue(live as never);
+  },
+  createSnapshot: () => ({
+    ...baseSnapshot(),
+    id: 'new-1',
+    careerId: 'conformance-context-id',
+  }),
+  deleteSnapshot: (live) => ({
+    ...baseSnapshot(),
+    id: live.id,
+    deleted: true,
+  }),
+  makeCreateTx: () => {
+    const t = makeTxMock();
+    t.outlookData.create.mockResolvedValue({ id: 'real-1' } as never);
+    return t;
+  },
+  makeDeleteTx: () => {
+    const t = makeTxMock();
+    t.outlookData.delete.mockResolvedValue({} as never);
+    return t;
   },
 };
 
@@ -150,6 +174,17 @@ describe('OutlookRevisionStrategy', () => {
         strategy.validate({ ...baseSnapshot(), type: 'DEMAND', median: null }),
       ).toEqual([]);
     });
+
+    it('accepts a delete snapshot without checking fields', () => {
+      expect(
+        strategy.validate({
+          ...baseSnapshot(),
+          geography: '',
+          id: 'outlook-1',
+          deleted: true,
+        }),
+      ).toEqual([]);
+    });
   });
 
   describe('plan', () => {
@@ -206,7 +241,8 @@ describe('OutlookRevisionStrategy', () => {
 
     it("blocks when the row belongs to another career than the session's", () => {
       const plan = strategy.plan(live, baseSnapshot(), 0, {
-        careerId: 'career-2',
+        contextType: 'CAREER',
+        contextId: 'career-2',
       });
       expect(plan.blockers).toEqual([
         {
@@ -220,7 +256,8 @@ describe('OutlookRevisionStrategy', () => {
 
     it("does not block when the row belongs to the session's career", () => {
       const plan = strategy.plan(live, baseSnapshot(), 0, {
-        careerId: 'career-1',
+        contextType: 'CAREER',
+        contextId: 'career-1',
       });
       expect(plan.blockers).toEqual([]);
     });
@@ -241,6 +278,89 @@ describe('OutlookRevisionStrategy', () => {
         0,
       );
       expect(plan.operations).toEqual([]);
+    });
+
+    it('blocks with PARENT_IMMUTABLE if the snapshot changes careerId', () => {
+      const plan = strategy.plan(
+        live,
+        { ...baseSnapshot(), careerId: 'career-9' },
+        0,
+      );
+      expect(plan.operations).toEqual([]);
+      expect(plan.blockers).toEqual([
+        {
+          code: 'PARENT_IMMUTABLE',
+          message: 'An outlook row cannot be moved to a different career',
+          section: 'outlook',
+          entityId: 'outlook-1',
+        },
+      ]);
+    });
+
+    it('emits a create op when snapshot has a temp ID and explicit careerId', () => {
+      const snap = {
+        ...baseSnapshot(),
+        id: 'new-1',
+        careerId: 'career-1',
+      };
+      const plan = strategy.plan(null, snap, 0);
+      expect(plan.blockers).toEqual([]);
+      expect(plan.operations).toEqual([
+        {
+          kind: 'create',
+          section: 'outlook',
+          entityId: 'new-1',
+          after: snap,
+        },
+      ]);
+    });
+
+    it('emits a create op using careerId from session context when omitted in snapshot', () => {
+      const snap = { ...baseSnapshot(), id: 'new-1' };
+      const plan = strategy.plan(null, snap, 0, {
+        contextType: 'CAREER',
+        contextId: 'career-1',
+      });
+      expect(plan.blockers).toEqual([]);
+      expect(plan.operations).toEqual([
+        {
+          kind: 'create',
+          section: 'outlook',
+          entityId: 'new-1',
+          after: snap,
+        },
+      ]);
+    });
+
+    it('blocks create with MISSING_PARENT when neither snapshot nor context supplies careerId', () => {
+      const snap = { ...baseSnapshot(), id: 'new-1' };
+      const plan = strategy.plan(null, snap, 0);
+      expect(plan.operations).toEqual([]);
+      expect(plan.blockers).toEqual([
+        {
+          code: 'MISSING_PARENT',
+          message: 'A new outlook row requires a careerId',
+          section: 'outlook',
+          entityId: 'new-1',
+        },
+      ]);
+    });
+
+    it('emits a delete op when snapshot marks deleted', () => {
+      const plan = strategy.plan(
+        live,
+        { ...baseSnapshot(), id: live.id, deleted: true },
+        0,
+      );
+      expect(plan.blockers).toEqual([]);
+      expect(plan.operations).toEqual([
+        {
+          kind: 'delete',
+          section: 'outlook',
+          entityId: 'outlook-1',
+          before: live,
+        },
+      ]);
     });
   });
 
@@ -293,7 +413,10 @@ describe('OutlookRevisionStrategy', () => {
     ]);
   });
 
-  it('declares no temp-id fields, so sourceId is never rewritten', () => {
-    expect(strategy.tempIdFields).toEqual([]);
+  it('declares temp-id fields for id and careerId only, so sourceId is never rewritten', () => {
+    expect(strategy.tempIdFields).toEqual([
+      { path: 'id', kind: 'scalar' },
+      { path: 'careerId', kind: 'scalar' },
+    ]);
   });
 });

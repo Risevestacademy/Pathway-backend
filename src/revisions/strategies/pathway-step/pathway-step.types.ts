@@ -24,16 +24,22 @@ export type PathwayStepSnapshot = {
   order: number;
   skillIds: string[];
   resourceIds: string[];
+  /** Present on a create: the temp ID (new-N). Absent on an update. */
+  id?: string;
+  /**
+   * The parent pathway FK. Present on a create (a real UUID, or omitted to
+   * fall back to ctx.contextId). On an update, must match live.pathwayId or
+   * the plan blocks it. Always a real UUID by the time plan sees it.
+   */
+  pathwayId?: string;
+  /** Present on a delete: true. Absent otherwise. */
+  deleted?: boolean;
 };
 
-/**
- * `pathwayId` is not loaded: the step's parent pathway is not editable and
- * nothing in plan reads it. The link-sets are mapped to the `{ skillId }` and
- * `{ resourceId }` shape `compareLinkSet` reads.
- */
 export type LivePathwayStepForPlan = Pick<
   PathwayStep,
   | 'id'
+  | 'pathwayId'
   | 'stageId'
   | 'title'
   | 'description'
@@ -44,4 +50,8 @@ export type LivePathwayStepForPlan = Pick<
 > & {
   skills: { skillId: string }[];
   resources: { resourceId: string }[];
+  /** Number of UserPathwayStep rows for this step. Drives STEP_HAS_PROGRESS. */
+  progressCount: number;
+  /** Number of PathwayStepTask rows for this step. Drives STEP_HAS_TASKS. */
+  taskCount: number;
 };

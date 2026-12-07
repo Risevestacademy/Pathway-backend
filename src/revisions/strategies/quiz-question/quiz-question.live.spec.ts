@@ -7,7 +7,7 @@ const asTx = (t: TxMock): Prisma.TransactionClient =>
   t as unknown as Prisma.TransactionClient;
 
 describe('loadLiveQuizQuestion', () => {
-  it('queries the question by id with its options in order', async () => {
+  it('queries the question by id with its options in order and quiz attempt count', async () => {
     const t = makeTxMock();
     t.quizQuestion.findUnique.mockResolvedValue(null as never);
 
@@ -16,7 +16,10 @@ describe('loadLiveQuizQuestion', () => {
     expect(t.quizQuestion.findUnique).toHaveBeenCalledTimes(1);
     expect(t.quizQuestion.findUnique).toHaveBeenCalledWith({
       where: { id: 'question-1' },
-      include: { options: { orderBy: { order: 'asc' } } },
+      include: {
+        options: { orderBy: { order: 'asc' } },
+        quiz: { select: { _count: { select: { attempts: true } } } },
+      },
     });
   });
 
@@ -34,6 +37,7 @@ describe('loadLiveQuizQuestion', () => {
       options: [
         { id: 'option-1', questionId: 'question-1', text: 'A', order: 0 },
       ],
+      quiz: { _count: { attempts: 3 } },
     } as never);
 
     expect(await loadLiveQuizQuestion(asTx(t), 'question-1')).toEqual({
@@ -44,6 +48,7 @@ describe('loadLiveQuizQuestion', () => {
       order: 1,
       correctIndex: 2,
       options: [{ id: 'option-1', text: 'A', order: 0 }],
+      attemptCount: 3,
     });
   });
 

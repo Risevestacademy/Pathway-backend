@@ -3,6 +3,7 @@ import type {
   ApplyResult,
   ContentRef,
   DiffContext,
+  PlanContext,
   RevisionPlan,
   RevisionStrategy,
   SectionChanges,
@@ -31,7 +32,11 @@ export class PathwayStepRevisionStrategy implements RevisionStrategy<PathwayStep
   readonly contentTypeLabel = 'Pathway Step';
   readonly sectionLabel = 'Pathway Steps';
   readonly fieldLabels = PATHWAY_STEP_STRATEGY_FIELD_LABELS;
-  readonly tempIdFields: readonly TempIdField[] = [];
+  readonly tempIdFields: readonly TempIdField[] = [
+    { path: 'id', kind: 'scalar' },
+    { path: 'pathwayId', kind: 'scalar' },
+    { path: 'stageId', kind: 'scalar' },
+  ];
 
   validate(snapshot: PathwayStepSnapshot): string[] {
     return findSnapshotProblems(snapshot);
@@ -52,23 +57,11 @@ export class PathwayStepRevisionStrategy implements RevisionStrategy<PathwayStep
     live: LivePathwayStepForPlan | null,
     snapshot: PathwayStepSnapshot,
     _baseVersion: number,
+    ctx?: PlanContext,
   ): RevisionPlan {
-    if (!live) {
-      return {
-        operations: [],
-        blockers: [
-          {
-            code: 'PATHWAY_STEP_NOT_FOUND',
-            message: 'Pathway step not found',
-            section: 'steps',
-          },
-        ],
-        advisories: [],
-        stale: false,
-      };
-    }
-
-    const built = buildStepPlan({ live, snapshot });
+    const pathwayIdFromCtx =
+      ctx?.contextType === 'PATHWAY' ? ctx.contextId : undefined;
+    const built = buildStepPlan({ live, snapshot, pathwayIdFromCtx });
     return {
       operations: built.operations,
       blockers: built.blockers,
@@ -90,8 +83,9 @@ export class PathwayStepRevisionStrategy implements RevisionStrategy<PathwayStep
     plan: RevisionPlan,
     _live: LivePathwayStepForPlan | null,
     contentId: string,
+    _ctx?: PlanContext,
   ): Promise<ApplyResult> {
-    return applyStepPlan(tx, plan, contentId);
+    return applyStepPlan(tx, plan, contentId, _ctx);
   }
 
   isStale(baseVersion: number, currentVersion: number): boolean {

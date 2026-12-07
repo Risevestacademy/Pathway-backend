@@ -167,7 +167,8 @@ export interface PlanAdvisory {
 }
 
 export interface PlanContext {
-  careerId: string;
+  contextType: ContentType;
+  contextId: string;
 }
 
 /**
@@ -370,6 +371,7 @@ export interface RevisionStrategy<TSnapshot = unknown> {
     plan: RevisionPlan,
     live: unknown | null,
     contentId: string,
+    ctx?: PlanContext,
   ): Promise<ApplyResult>;
 
   /**

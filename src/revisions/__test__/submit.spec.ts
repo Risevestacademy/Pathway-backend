@@ -100,7 +100,7 @@ describe('PublishingService › submit', () => {
       null,
       { title: 'x' },
       0,
-      { careerId: 'career-1' },
+      { contextType: 'CAREER', contextId: 'career-1' },
     );
   });
 

@@ -24,8 +24,11 @@ function linkSetProblems(
 
 export const findSnapshotProblems = (
   snapshot: PathwayStepSnapshot,
-): string[] => [
-  ...findFieldProblems(PATHWAY_STEP_FIELD_CONFIG, snapshot),
-  ...linkSetProblems('skillIds', snapshot.skillIds),
-  ...linkSetProblems('resourceIds', snapshot.resourceIds),
-];
+): string[] => {
+  if (snapshot.deleted === true) return [];
+  return [
+    ...findFieldProblems(PATHWAY_STEP_FIELD_CONFIG, snapshot),
+    ...linkSetProblems('skillIds', snapshot.skillIds),
+    ...linkSetProblems('resourceIds', snapshot.resourceIds),
+  ];
+};

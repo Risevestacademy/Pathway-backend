@@ -3,6 +3,7 @@ import type {
   ApplyResult,
   ContentRef,
   DiffContext,
+  PlanContext,
   RevisionPlan,
   RevisionStrategy,
   SectionChanges,
@@ -22,7 +23,9 @@ export class SourceRevisionStrategy implements RevisionStrategy<SourceSnapshot> 
   readonly contentTypeLabel = 'Source';
   readonly sectionLabel = 'Sources';
   readonly fieldLabels = SOURCE_STRATEGY_FIELD_LABELS;
-  readonly tempIdFields: readonly TempIdField[] = [];
+  readonly tempIdFields: readonly TempIdField[] = [
+    { path: 'id', kind: 'scalar' },
+  ];
 
   validate(snapshot: SourceSnapshot): string[] {
     return findSnapshotProblems(snapshot);
@@ -43,22 +46,8 @@ export class SourceRevisionStrategy implements RevisionStrategy<SourceSnapshot> 
     live: LiveSourceForPlan | null,
     snapshot: SourceSnapshot,
     _baseVersion: number,
+    _ctx?: PlanContext,
   ): RevisionPlan {
-    if (!live) {
-      return {
-        operations: [],
-        blockers: [
-          {
-            code: 'SOURCE_NOT_FOUND',
-            message: 'Source not found',
-            section: 'sources',
-          },
-        ],
-        advisories: [],
-        stale: false,
-      };
-    }
-
     const built = buildSourcePlan({ live, snapshot });
     return {
       operations: built.operations,
@@ -81,8 +70,9 @@ export class SourceRevisionStrategy implements RevisionStrategy<SourceSnapshot> 
     plan: RevisionPlan,
     _live: LiveSourceForPlan | null,
     contentId: string,
+    _ctx?: PlanContext,
   ): Promise<ApplyResult> {
-    return applySourcePlan(tx, plan, contentId);
+    return applySourcePlan(tx, plan, contentId, _ctx);
   }
 
   isStale(baseVersion: number, currentVersion: number): boolean {

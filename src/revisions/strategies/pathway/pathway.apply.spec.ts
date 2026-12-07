@@ -91,4 +91,98 @@ describe('applyPathwayPlan', () => {
 
     expect(t.pathway.update).not.toHaveBeenCalled();
   });
+
+  it('creates a pathway using careerId from the snapshot and maps its temp ID', async () => {
+    const t = makeTxMock();
+    t.pathway.create.mockResolvedValue({ id: 'real-1' } as never);
+
+    const result = await applyPathwayPlan(
+      asTx(t),
+      plan([
+        {
+          kind: 'create',
+          section: 'pathway',
+          entityId: 'new-1',
+          after: {
+            schemaVersion: 1,
+            id: 'new-1',
+            careerId: 'career-1',
+            title: 'Solar Installer Path',
+            description: null,
+          },
+        },
+      ]),
+      'new-1',
+    );
+
+    expect(t.pathway.create).toHaveBeenCalledTimes(1);
+    expect(t.pathway.create).toHaveBeenCalledWith({
+      data: {
+        careerId: 'career-1',
+        title: 'Solar Installer Path',
+        description: null,
+      },
+      select: { id: true },
+    });
+    expect(result.createdIds).toEqual(new Map([['new-1', 'real-1']]));
+  });
+
+  it('creates a pathway using careerId fallback from ctx when absent in snapshot', async () => {
+    const t = makeTxMock();
+    t.pathway.create.mockResolvedValue({ id: 'real-2' } as never);
+
+    const result = await applyPathwayPlan(
+      asTx(t),
+      plan([
+        {
+          kind: 'create',
+          section: 'pathway',
+          entityId: 'new-1',
+          after: {
+            schemaVersion: 1,
+            id: 'new-1',
+            title: 'Solar Installer Path',
+            description: null,
+          },
+        },
+      ]),
+      'new-1',
+      { contextType: 'CAREER', contextId: 'career-ctx' },
+    );
+
+    expect(t.pathway.create).toHaveBeenCalledWith({
+      data: {
+        careerId: 'career-ctx',
+        title: 'Solar Installer Path',
+        description: null,
+      },
+      select: { id: true },
+    });
+    expect(result.createdIds).toEqual(new Map([['new-1', 'real-2']]));
+  });
+
+  it('deletes a pathway and returns empty createdIds', async () => {
+    const t = makeTxMock();
+    t.pathway.delete.mockResolvedValue({} as never);
+
+    const result = await applyPathwayPlan(
+      asTx(t),
+      plan([
+        {
+          kind: 'delete',
+          section: 'pathway',
+          entityId: 'pathway-1',
+          before: { id: 'pathway-1', title: 'Become an Electrician' },
+        },
+      ]),
+      'pathway-1',
+    );
+
+    expect(t.pathway.delete).toHaveBeenCalledTimes(1);
+    expect(t.pathway.delete).toHaveBeenCalledWith({
+      where: { id: 'pathway-1' },
+    });
+    expect(t.pathway.update).not.toHaveBeenCalled();
+    expect(result.createdIds.size).toBe(0);
+  });
 });
