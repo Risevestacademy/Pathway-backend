@@ -5318,6 +5318,76 @@
           "Admin - Sessions"
         ]
       }
+    },
+    "/admin/careers/{careerId}/history": {
+      "get": {
+        "description": "Minimum role: REVIEWER. One row per published version, newest first, with who submitted and approved it and what it touched. Only the newest version is live. Pass a row's sessionId to GET /admin/sessions/:sessionId/snapshots to see exactly what was published. Paginated with an opaque cursor.",
+        "operationId": "AdminCareersController_getCareerHistory",
+        "parameters": [
+          {
+            "name": "careerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from a previous response's `nextCursor`. Omit for the first page.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareerHistoryResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "careerId is not a UUID, the limit is out of range (VALIDATION_ERROR), or the cursor is malformed (INVALID_CURSOR)"
+          },
+          "401": {
+            "description": "Access token missing or invalid"
+          },
+          "403": {
+            "description": "The user is below REVIEWER"
+          },
+          "404": {
+            "description": "Career not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List a career's published versions",
+        "tags": [
+          "Admin"
+        ]
+      }
     }
   },
   "info": {
@@ -14857,6 +14927,80 @@
         "required": [
           "status",
           "score"
+        ]
+      },
+      "CareerHistoryEntryDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "example": 3,
+            "description": "The publish this row was, counting from 1 for the first"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isLive": {
+            "type": "boolean",
+            "description": "True only for the newest version"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Open GET /admin/sessions/:sessionId/snapshots to view this version"
+          },
+          "submittedBy": {
+            "type": "string",
+            "nullable": true,
+            "example": "Ada Lovelace",
+            "description": "The session creator's name, or null if it has none"
+          },
+          "approvedBy": {
+            "type": "string",
+            "nullable": true,
+            "example": "Grace Hopper",
+            "description": "The reviewer on the APPROVED review, or null if there is none or it has no name"
+          },
+          "revisionCount": {
+            "type": "number",
+            "example": 4
+          },
+          "changeSummary": {
+            "type": "string",
+            "example": "1 career, 1 pathway, 2 stages published",
+            "description": "What the session touched, by content type"
+          }
+        },
+        "required": [
+          "version",
+          "publishedAt",
+          "isLive",
+          "sessionId",
+          "submittedBy",
+          "approvedBy",
+          "revisionCount",
+          "changeSummary"
+        ]
+      },
+      "CareerHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareerHistoryEntryDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor to pass as `?cursor=` for the next page, or null on the last page"
+          }
+        },
+        "required": [
+          "versions",
+          "nextCursor"
         ]
       }
     }

@@ -47,6 +47,20 @@ import {
   toCareerDetail,
 } from '../careers/mappers/career.mappers';
 import { randomUUID } from 'crypto';
+import { decodeCursor } from '../../revisions';
+import {
+  atOrOlderThanWhere,
+  CAREER_HISTORY_CURSOR,
+  careerHistorySessionSelect,
+  olderThanWhere,
+  publishedSessionsWhere,
+  toCareerHistoryPage,
+} from './career-history';
+import {
+  CAREER_HISTORY_DEFAULT_LIMIT,
+  CareerHistoryResponseDto,
+  GetCareerHistoryQueryDto,
+} from './dto/career-history.dto';
 
 const initialSnapshot = (career: CareerSnapshotCareer): CareerSnapshot => ({
   schemaVersion: CAREER_SNAPSHOT_SCHEMA_VERSION,
@@ -372,6 +386,58 @@ export class CareersService {
     }
 
     return toAdminCareerDetail(career);
+  }
+
+  // Versions are numbered by their order among the career's published sessions
+  async getCareerHistory(
+    careerId: string,
+    query: GetCareerHistoryQueryDto,
+  ): Promise<CareerHistoryResponseDto> {
+    const limit = query.limit ?? CAREER_HISTORY_DEFAULT_LIMIT;
+    const cursor = query.cursor
+      ? decodeCursor(query.cursor, CAREER_HISTORY_CURSOR)
+      : null;
+
+    const career = await this.prisma.career.findUnique({
+      where: { id: careerId },
+      select: { id: true },
+    });
+    if (!career) throw new NotFoundException('Career not found');
+
+    const published = publishedSessionsWhere(careerId);
+    const rows = await this.prisma.revisionSession.findMany({
+      where: cursor
+        ? {
+            AND: [
+              published,
+              olderThanWhere({
+                publishedAt: cursor.submittedAt,
+                id: cursor.id,
+              }),
+            ],
+          }
+        : published,
+      select: careerHistorySessionSelect,
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+    });
+
+    const first = rows[0];
+    const newestVersion = first
+      ? await this.prisma.revisionSession.count({
+          where: {
+            AND: [
+              published,
+              atOrOlderThanWhere({
+                publishedAt: first.publishedAt!,
+                id: first.id,
+              }),
+            ],
+          },
+        })
+      : 0;
+
+    return toCareerHistoryPage(rows, limit, newestVersion, !cursor);
   }
 
   async retireCareer(

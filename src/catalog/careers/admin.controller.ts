@@ -13,6 +13,7 @@ import {
 import {
   ApiBearerAuth,
   ApiOperation,
+  ApiParam,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -38,6 +39,10 @@ import {
   ADMIN_STEP_MAX_RESOURCES,
 } from './admin-career-read';
 import { RetireCareerResponseDto } from './dto/retire-career-response.dto';
+import {
+  CareerHistoryResponseDto,
+  GetCareerHistoryQueryDto,
+} from './dto/career-history.dto';
 
 @ApiTags('Admin')
 @ApiBearerAuth()
@@ -130,6 +135,30 @@ export class AdminCareersController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<AdminCareerDetailDto> {
     return this.careersService.getCareerForStaff(id);
+  }
+
+  @ApiOperation({
+    summary: "List a career's published versions",
+    description:
+      "Minimum role: REVIEWER. One row per published version, newest first, with who submitted and approved it and what it touched. Only the newest version is live. Pass a row's sessionId to GET /admin/sessions/:sessionId/snapshots to see exactly what was published. Paginated with an opaque cursor.",
+  })
+  @ApiParam({ name: 'careerId', format: 'uuid' })
+  @ApiResponse({ status: 200, type: CareerHistoryResponseDto })
+  @ApiResponse({
+    status: 400,
+    description:
+      'careerId is not a UUID, the limit is out of range (VALIDATION_ERROR), or the cursor is malformed (INVALID_CURSOR)',
+  })
+  @ApiResponse({ status: 401, description: 'Access token missing or invalid' })
+  @ApiResponse({ status: 403, description: 'The user is below REVIEWER' })
+  @ApiResponse({ status: 404, description: 'Career not found' })
+  @MinRole(Role.REVIEWER)
+  @Get('careers/:careerId/history')
+  async getCareerHistory(
+    @Param('careerId', ParseUUIDPipe) careerId: string,
+    @Query() query: GetCareerHistoryQueryDto,
+  ): Promise<CareerHistoryResponseDto> {
+    return this.careersService.getCareerHistory(careerId, query);
   }
 
   @ApiOperation({
