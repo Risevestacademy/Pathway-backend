@@ -35,7 +35,10 @@ export class PathwayStepTaskRevisionStrategy implements RevisionStrategy<Pathway
   readonly contentTypeLabel = 'Pathway Step Task';
   readonly sectionLabel = 'Pathway Step Tasks';
   readonly fieldLabels = PATHWAY_STEP_TASK_STRATEGY_FIELD_LABELS;
-  readonly tempIdFields: readonly TempIdField[] = [];
+  readonly tempIdFields: readonly TempIdField[] = [
+    { path: 'id', kind: 'scalar' },
+    { path: 'stepId', kind: 'scalar' },
+  ];
 
   validate(snapshot: PathwayStepTaskSnapshot): string[] {
     return findSnapshotProblems(snapshot);
@@ -56,24 +59,11 @@ export class PathwayStepTaskRevisionStrategy implements RevisionStrategy<Pathway
     live: LivePathwayStepTaskForPlan | null,
     snapshot: PathwayStepTaskSnapshot,
     _baseVersion: number,
-    _ctx?: PlanContext,
+    ctx?: PlanContext,
   ): RevisionPlan {
-    if (!live) {
-      return {
-        operations: [],
-        blockers: [
-          {
-            code: 'PATHWAY_STEP_TASK_NOT_FOUND',
-            message: 'Pathway step task not found',
-            section: 'tasks',
-          },
-        ],
-        advisories: [],
-        stale: false,
-      };
-    }
-
-    const built = buildTaskPlan({ live, snapshot });
+    const stepIdFromCtx =
+      ctx?.contextType === 'PATHWAY_STEP' ? ctx.contextId : undefined;
+    const built = buildTaskPlan({ live, snapshot, stepIdFromCtx });
     return {
       operations: built.operations,
       blockers: built.blockers,
@@ -97,7 +87,7 @@ export class PathwayStepTaskRevisionStrategy implements RevisionStrategy<Pathway
     contentId: string,
     _ctx?: PlanContext,
   ): Promise<ApplyResult> {
-    return applyTaskPlan(tx, plan, contentId);
+    return applyTaskPlan(tx, plan, contentId, _ctx);
   }
 
   isStale(baseVersion: number, currentVersion: number): boolean {

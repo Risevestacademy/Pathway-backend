@@ -16,6 +16,16 @@ export type PathwayStepTaskSnapshot = {
   whatToMake: string[];
   hints: string[];
   order: number;
+  /** Present on a create: the temp ID (new-N). Absent on an update. */
+  id?: string;
+  /**
+   * The parent step FK. Present on a create (a real UUID, or omitted to
+   * fall back to ctx.contextId). On an update, must match live.stepId or
+   * the plan blocks it. Always a real UUID by the time plan sees it.
+   */
+  stepId?: string;
+  /** Present on a delete: true. Absent otherwise. */
+  deleted?: boolean;
 };
 
 export type LivePathwayStepTaskForPlan = Pick<
@@ -28,4 +38,7 @@ export type LivePathwayStepTaskForPlan = Pick<
   | 'order'
   | 'whatToMake'
   | 'hints'
->;
+> & {
+  /** Number of UserTask rows for this task. Drives TASK_HAS_PROGRESS. */
+  progressCount: number;
+};

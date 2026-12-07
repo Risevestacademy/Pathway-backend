@@ -26,6 +26,7 @@ const baseSnapshot = (): PathwayStepSnapshot => ({
 
 const liveFromSnapshot = (s: PathwayStepSnapshot): LivePathwayStepForPlan => ({
   id: 'step-1',
+  pathwayId: s.pathwayId ?? 'pathway-1',
   stageId: s.stageId,
   title: s.title,
   description: s.description,
@@ -35,11 +36,18 @@ const liveFromSnapshot = (s: PathwayStepSnapshot): LivePathwayStepForPlan => ({
   order: s.order,
   skills: s.skillIds.map((skillId) => ({ skillId })),
   resources: s.resourceIds.map((resourceId) => ({ resourceId })),
+  progressCount: 0,
+  taskCount: 0,
 });
 
 const stepSeed: ConformanceSeed<PathwayStepSnapshot, LivePathwayStepForPlan> = {
   contentId: 'step-1',
-  validSnapshot: () => baseSnapshot(),
+  validSnapshot: () => ({
+    ...baseSnapshot(),
+    id: 'step-1',
+    pathwayId: 'pathway-1',
+    stageId: 'stage-1',
+  }),
   invalidSnapshot: () => ({ ...baseSnapshot(), title: '' }),
   liveMatching: (snapshot) => liveFromSnapshot(snapshot),
   liveWithOneFieldChanged: (snapshot) => ({
@@ -48,7 +56,51 @@ const stepSeed: ConformanceSeed<PathwayStepSnapshot, LivePathwayStepForPlan> = {
   }),
   makeTx: () => makeTxMock(),
   seedLive: (t, live) => {
-    t.pathwayStep.findUnique.mockResolvedValue(live as never);
+    if (!live) {
+      t.pathwayStep.findUnique.mockResolvedValue(null as never);
+      return;
+    }
+    t.pathwayStep.findUnique.mockResolvedValue({
+      id: live.id,
+      pathwayId: live.pathwayId,
+      stageId: live.stageId,
+      title: live.title,
+      description: live.description,
+      learningObjective: live.learningObjective,
+      prerequisites: live.prerequisites,
+      expectedActivity: live.expectedActivity,
+      order: live.order,
+      skills: live.skills.map((s) => ({
+        pathwayStepId: live.id,
+        skillId: s.skillId,
+      })),
+      resources: live.resources.map((r) => ({
+        pathwayStepId: live.id,
+        resourceId: r.resourceId,
+        usageNote: null,
+      })),
+      _count: { progress: live.progressCount, tasks: live.taskCount },
+    } as never);
+  },
+  createSnapshot: () => ({
+    ...baseSnapshot(),
+    id: 'new-1',
+    pathwayId: 'pathway-1',
+  }),
+  deleteSnapshot: (live) => ({
+    ...baseSnapshot(),
+    id: live.id,
+    deleted: true,
+  }),
+  makeCreateTx: () => {
+    const t = makeTxMock();
+    t.pathwayStep.create.mockResolvedValue({ id: 'real-1' } as never);
+    return t;
+  },
+  makeDeleteTx: () => {
+    const t = makeTxMock();
+    t.pathwayStep.delete.mockResolvedValue({} as never);
+    return t;
   },
 };
 
@@ -156,6 +208,18 @@ describe('PathwayStepRevisionStrategy', () => {
         'resourceIds: must be a list of strings',
       ]);
     });
+
+    it('accepts a delete snapshot without checking fields or link-sets', () => {
+      expect(
+        strategy.validate({
+          ...baseSnapshot(),
+          title: '',
+          skillIds: ['new-1'],
+          id: 'step-1',
+          deleted: true,
+        }),
+      ).toEqual([]);
+    });
   });
 
   describe('plan', () => {
@@ -257,8 +321,12 @@ describe('PathwayStepRevisionStrategy', () => {
     });
   });
 
-  it('declares no temp-id fields and touches no nested roots', () => {
-    expect(strategy.tempIdFields).toEqual([]);
+  it('declares temp-id fields for id, pathwayId, and stageId and touches no nested roots', () => {
+    expect(strategy.tempIdFields).toEqual([
+      { path: 'id', kind: 'scalar' },
+      { path: 'pathwayId', kind: 'scalar' },
+      { path: 'stageId', kind: 'scalar' },
+    ]);
     expect(strategy.nestedRootsTouched(emptyPlan)).toEqual([]);
   });
 });

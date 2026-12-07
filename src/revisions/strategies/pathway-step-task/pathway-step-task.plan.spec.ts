@@ -29,6 +29,7 @@ const live = (
   order: 3,
   whatToMake: ['a', 'b'],
   hints: ['Start small'],
+  progressCount: 0,
   ...overrides,
 });
 
@@ -179,6 +180,148 @@ describe('buildTaskPlan', () => {
           snapshot: rest as PathwayStepTaskSnapshot,
         }),
       ).toEqual({ operations: [], blockers: [] });
+    });
+  });
+
+  describe('parent, create, and delete', () => {
+    it('blocks with PARENT_IMMUTABLE if the snapshot changes stepId', () => {
+      const { operations, blockers } = buildTaskPlan({
+        live: live(),
+        snapshot: snapshot({ stepId: 'step-9' }),
+      });
+      expect(operations).toEqual([]);
+      expect(blockers).toEqual([
+        {
+          code: 'PARENT_IMMUTABLE',
+          message: 'A task cannot be moved to a different step',
+          section: 'tasks',
+          entityId: 'task-1',
+        },
+      ]);
+    });
+
+    it('emits a create op when snapshot has a temp ID, explicit stepId, and order', () => {
+      const snap = snapshot({ id: 'new-1', stepId: 'step-1' });
+      const { operations, blockers } = buildTaskPlan({
+        live: null,
+        snapshot: snap,
+      });
+      expect(blockers).toEqual([]);
+      expect(operations).toEqual([
+        {
+          kind: 'create',
+          section: 'tasks',
+          entityId: 'new-1',
+          after: snap,
+        },
+      ]);
+    });
+
+    it('emits a create op using stepIdFromCtx when omitted in snapshot', () => {
+      const snap = snapshot({ id: 'new-1' });
+      const { operations, blockers } = buildTaskPlan({
+        live: null,
+        snapshot: snap,
+        stepIdFromCtx: 'step-1',
+      });
+      expect(blockers).toEqual([]);
+      expect(operations).toEqual([
+        {
+          kind: 'create',
+          section: 'tasks',
+          entityId: 'new-1',
+          after: snap,
+        },
+      ]);
+    });
+
+    it('blocks create with MISSING_PARENT when neither snapshot nor context supplies stepId', () => {
+      const { operations, blockers } = buildTaskPlan({
+        live: null,
+        snapshot: snapshot({ id: 'new-1' }),
+      });
+      expect(operations).toEqual([]);
+      expect(blockers).toEqual([
+        {
+          code: 'MISSING_PARENT',
+          message: 'A new task requires a stepId',
+          section: 'tasks',
+          entityId: 'new-1',
+        },
+      ]);
+    });
+
+    it('blocks create with PARENT_MISMATCH when snapshot stepId differs from session step', () => {
+      const { operations, blockers } = buildTaskPlan({
+        live: null,
+        snapshot: snapshot({ id: 'new-1', stepId: 'step-other' }),
+        stepIdFromCtx: 'step-1',
+      });
+      expect(operations).toEqual([]);
+      expect(blockers).toEqual([
+        {
+          code: 'PARENT_MISMATCH',
+          message: "The task's stepId does not match the session's step",
+          section: 'tasks',
+          entityId: 'new-1',
+        },
+      ]);
+    });
+
+    it('blocks create with MISSING_TASK_FIELD when order is omitted', () => {
+      const { order: _order, ...rest } = snapshot({
+        id: 'new-1',
+        stepId: 'step-1',
+      });
+      const { operations, blockers } = buildTaskPlan({
+        live: null,
+        snapshot: rest as PathwayStepTaskSnapshot,
+      });
+      expect(operations).toEqual([]);
+      expect(blockers).toEqual([
+        {
+          code: 'MISSING_TASK_FIELD',
+          message: 'Task field "order" is required for a new task',
+          section: 'tasks',
+          entityId: 'new-1',
+        },
+      ]);
+    });
+
+    // Confirms TASK_HAS_PROGRESS delete blocker fires to prevent erasing learner completions.
+    it('blocks delete with TASK_HAS_PROGRESS when progressCount > 0', () => {
+      const { operations, blockers } = buildTaskPlan({
+        live: live({ progressCount: 5 }),
+        snapshot: snapshot({ id: 'task-1', deleted: true }),
+      });
+      expect(operations).toEqual([]);
+      expect(blockers).toEqual([
+        {
+          code: 'TASK_HAS_PROGRESS',
+          message: 'Cannot delete a task with 5 learner completions',
+          section: 'tasks',
+          entityId: 'task-1',
+          entityTitle: 'Build a login screen',
+          learnersAffected: 5,
+        },
+      ]);
+    });
+
+    it('emits a delete op when progressCount is 0', () => {
+      const row = live({ progressCount: 0 });
+      const { operations, blockers } = buildTaskPlan({
+        live: row,
+        snapshot: snapshot({ id: 'task-1', deleted: true }),
+      });
+      expect(blockers).toEqual([]);
+      expect(operations).toEqual([
+        {
+          kind: 'delete',
+          section: 'tasks',
+          entityId: 'task-1',
+          before: row,
+        },
+      ]);
     });
   });
 });

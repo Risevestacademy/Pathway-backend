@@ -7,12 +7,17 @@ export async function loadLivePathwayStep(
 ): Promise<LivePathwayStepForPlan | null> {
   const step = await tx.pathwayStep.findUnique({
     where: { id: stepId },
-    include: { skills: true, resources: true },
+    include: {
+      skills: true,
+      resources: true,
+      _count: { select: { progress: true, tasks: true } },
+    },
   });
   if (!step) return null;
 
   return {
     id: step.id,
+    pathwayId: step.pathwayId,
     stageId: step.stageId,
     title: step.title,
     description: step.description,
@@ -22,6 +27,8 @@ export async function loadLivePathwayStep(
     order: step.order,
     skills: step.skills.map((s) => ({ skillId: s.skillId })),
     resources: step.resources.map((r) => ({ resourceId: r.resourceId })),
+    progressCount: step._count.progress,
+    taskCount: step._count.tasks,
   };
 }
 

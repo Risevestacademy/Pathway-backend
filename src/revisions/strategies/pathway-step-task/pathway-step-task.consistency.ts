@@ -4,4 +4,7 @@ import type { PathwayStepTaskSnapshot } from './pathway-step-task.types';
 
 export const findSnapshotProblems = (
   snapshot: PathwayStepTaskSnapshot,
-): string[] => findFieldProblems(PATHWAY_STEP_TASK_FIELD_CONFIG, snapshot);
+): string[] => {
+  if (snapshot.deleted === true) return [];
+  return findFieldProblems(PATHWAY_STEP_TASK_FIELD_CONFIG, snapshot);
+};

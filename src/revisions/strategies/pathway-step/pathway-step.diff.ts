@@ -27,6 +27,7 @@ export function stepDiffSections(
   snapshot: PathwayStepSnapshot,
 ): SectionChanges[] {
   const sections: SectionChanges[] = [];
+  const stepSection = emptySection('steps');
 
   const updates = plan.operations.filter(
     (op) => op.section === 'steps' && op.kind === 'update' && op.field,
@@ -42,7 +43,33 @@ export function stepDiffSections(
         after: op.after,
       })),
     };
-    sections.push({ ...emptySection('steps'), changed: [entity] });
+    stepSection.changed.push(entity);
+  }
+
+  for (const op of plan.operations) {
+    if (op.section !== 'steps') continue;
+    if (op.kind === 'create') {
+      const after = op.after as { title?: string } | undefined;
+      stepSection.added.push({
+        id: op.entityId ?? '',
+        title: after?.title ?? snapshot.title ?? 'Unknown',
+      });
+    } else if (op.kind === 'delete') {
+      const before = op.before as { title?: string } | undefined;
+      stepSection.removed.push({
+        id: op.entityId ?? '',
+        title: before?.title ?? 'Unknown',
+      });
+    }
+  }
+
+  if (
+    stepSection.changed.length > 0 ||
+    stepSection.added.length > 0 ||
+    stepSection.removed.length > 0 ||
+    stepSection.moved.length > 0
+  ) {
+    sections.push(stepSection);
   }
 
   for (const section of ['stepSkills', 'stepResources'] as const) {
