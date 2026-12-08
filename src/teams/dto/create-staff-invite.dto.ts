@@ -1,15 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsEmail, IsIn, MaxLength } from 'class-validator';
 import { Role } from '../../generated/prisma/client';
+import { STAFF_ROLES, type StaffRole } from '../teams.constants';
 
-export const INVITABLE_ROLES = [
-  Role.EDITOR,
-  Role.REVIEWER,
-  Role.PUBLISHER,
-  Role.ADMIN,
-] as const;
+export const INVITABLE_ROLES = STAFF_ROLES;
 
-export type InvitableRole = (typeof INVITABLE_ROLES)[number];
+export type InvitableRole = StaffRole;
 
 export class CreateStaffInviteDto {
   @ApiProperty({
