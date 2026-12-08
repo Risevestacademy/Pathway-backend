@@ -51,6 +51,10 @@ import {
   ApprovedSessionsResponseDto,
 } from './dto/approved-sessions.dto';
 import { SessionReviewsResponseDto } from './dto/session-reviews.dto';
+import {
+  MineSessionsQueryDto,
+  MineSessionsResponseDto,
+} from './dto/mine-sessions.dto';
 
 @ApiTags('Admin - Sessions')
 @ApiBearerAuth()
@@ -170,6 +174,43 @@ export class PublishingController {
     @Query() query: InReviewSessionsQueryDto,
   ): Promise<InReviewSessionsResponseDto> {
     return this.publishing.listInReviewSessions(query);
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // GET /admin/sessions/mine
+  // ───────────────────────────────────────────────────────────────────
+
+  @ApiOperation({
+    summary: "List the current user's sessions for a context",
+    description: [
+      'Minimum role: EDITOR.',
+      '',
+      "Returns the authenticated user's revision sessions for the given",
+      '(contextType, contextId), across all statuses, newest first. Each row',
+      'carries the status, the revision count, and the latest review (decision,',
+      'note, reviewer, createdAt) — so the editor can see "changes requested"',
+      "and the reviewer's note without knowing a session ID.",
+      '',
+      "Use the row's `id` with GET /admin/sessions/:id/reviews for the full",
+      'review list, and GET /admin/sessions/:id/snapshots to seed a new session',
+      'from a CHANGES_REQUESTED one.',
+    ].join('\n'),
+  })
+  @ApiResponse({ status: 200, type: MineSessionsResponseDto })
+  @ApiResponse({ status: 400, description: 'A query parameter is invalid' })
+  @ApiResponse({ status: 401, description: 'Access token missing or invalid' })
+  @ApiResponse({ status: 403, description: 'The user is below EDITOR' })
+  @Get('mine')
+  @MinRole(Role.EDITOR)
+  listMySessions(
+    @Query() query: MineSessionsQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<MineSessionsResponseDto> {
+    return this.publishing.listMySessions(
+      query.contextType,
+      query.contextId,
+      user.id,
+    );
   }
 
   @ApiOperation({

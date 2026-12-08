@@ -62,6 +62,7 @@ import {
   SessionReviewDto,
   SessionReviewsResponseDto,
 } from './dto/session-reviews.dto';
+import { MineSessionsResponseDto } from './dto/mine-sessions.dto';
 
 // ─────────────────────────────────────────────────────────────────────
 // Constants
@@ -1581,6 +1582,70 @@ export class PublishingService {
     return {
       sessionId: session.id,
       reviews: formatted,
+    };
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // List my sessions
+  // ───────────────────────────────────────────────────────────────────
+
+  async listMySessions(
+    contextType: ContentType,
+    contextId: string,
+    actorUserId: string,
+  ): Promise<MineSessionsResponseDto> {
+    const sessions = await this.prisma.revisionSession.findMany({
+      where: { contextType, contextId, createdById: actorUserId },
+      select: {
+        id: true,
+        status: true,
+        createdAt: true,
+        submittedAt: true,
+        publishedAt: true,
+        _count: { select: { revisions: true } },
+        reviews: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: {
+            decision: true,
+            note: true,
+            createdAt: true,
+            reviewer: {
+              select: {
+                profile: { select: { firstName: true, lastName: true } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return {
+      sessions: sessions.map((s) => {
+        const r = s.reviews[0];
+        const p = r?.reviewer.profile;
+        const reviewer = p
+          ? [p.firstName, p.lastName].filter(Boolean).join(' ') || null
+          : null;
+
+        return {
+          id: s.id,
+          status: s.status,
+          createdAt: s.createdAt,
+          submittedAt: s.submittedAt,
+          publishedAt: s.publishedAt,
+          revisionCount: s._count.revisions,
+          latestReview: r
+            ? {
+                decision: r.decision,
+                note: r.note,
+                reviewer,
+                createdAt: r.createdAt,
+              }
+            : null,
+        };
+      }),
     };
   }
 
