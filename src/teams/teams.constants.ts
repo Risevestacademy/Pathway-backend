@@ -1,3 +1,14 @@
+import { Role } from '../generated/prisma/client';
+
+export const STAFF_ROLES = [
+  Role.EDITOR,
+  Role.REVIEWER,
+  Role.PUBLISHER,
+  Role.ADMIN,
+] as const;
+
+export type StaffRole = (typeof STAFF_ROLES)[number];
+
 export const InviteStatus = {
   PENDING: 'PENDING',
   ACCEPTED: 'ACCEPTED',

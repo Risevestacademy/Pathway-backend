@@ -17,6 +17,19 @@ import { InviteListResponseDto } from './dto/invite-list-response.dto';
 import { RevokeInviteResponseDto } from './dto/revoke-invite-response.dto';
 import { CreateStaffInviteDto } from './dto/create-staff-invite.dto';
 import { CreateStaffInviteResponseDto } from './dto/create-staff-invite-response.dto';
+import {
+  GetTeamMembersQueryDto,
+  TEAM_MEMBERS_DEFAULT_LIMIT,
+  TeamMemberListResponseDto,
+} from './dto/team-members.dto';
+import {
+  afterMemberWhere,
+  TEAM_MEMBERS_CURSOR,
+  teamMemberSelect,
+  teamMembersWhere,
+  toTeamMemberPage,
+} from './team-members';
+import { decodeCursor } from '../revisions';
 
 const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -270,6 +283,35 @@ export class TeamsService {
     });
 
     return { items, total, page, limit };
+  }
+
+  async listMembers(
+    query: GetTeamMembersQueryDto,
+  ): Promise<TeamMemberListResponseDto> {
+    const limit = query.limit ?? TEAM_MEMBERS_DEFAULT_LIMIT;
+    const cursor = query.cursor
+      ? decodeCursor(query.cursor, TEAM_MEMBERS_CURSOR)
+      : null;
+
+    const staff = teamMembersWhere(query.role);
+    const rows = await this.prisma.user.findMany({
+      where: cursor
+        ? {
+            AND: [
+              staff,
+              afterMemberWhere({
+                createdAt: cursor.submittedAt,
+                id: cursor.id,
+              }),
+            ],
+          }
+        : staff,
+      select: teamMemberSelect,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+    });
+
+    return toTeamMemberPage(rows, limit);
   }
 
   async revokeInvite(
