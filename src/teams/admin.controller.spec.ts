@@ -8,8 +8,10 @@ import type { InviteListResponseDto } from './dto/invite-list-response.dto';
 import type { RevokeInviteResponseDto } from './dto/revoke-invite-response.dto';
 import type {
   GetTeamMembersQueryDto,
+  TeamMemberDto,
   TeamMemberListResponseDto,
 } from './dto/team-members.dto';
+import type { StaffRole } from './teams.constants';
 import { Role } from '../generated/prisma/client';
 import { ROLE_RANK } from '../common';
 import { MIN_ROLE_KEY } from '../common/decorators/min-role.decorator';
@@ -28,6 +30,16 @@ describe('AdminTeamsController', () => {
       jest.fn<
         (query: GetTeamMembersQueryDto) => Promise<TeamMemberListResponseDto>
       >(),
+    changeMemberRole:
+      jest.fn<
+        (
+          actorId: string,
+          targetId: string,
+          role: StaffRole,
+        ) => Promise<TeamMemberDto>
+      >(),
+    removeMember:
+      jest.fn<(actorId: string, targetId: string) => Promise<void>>(),
   };
 
   const admin: AuthenticatedUser = {
@@ -97,6 +109,41 @@ describe('AdminTeamsController', () => {
           AdminTeamsController.prototype.listMembers,
         ),
       ).toBeUndefined();
+    });
+  });
+
+  describe('changeMemberRole', () => {
+    it("passes the admin's id, the target and the role to teamsService.changeMemberRole", async () => {
+      const member: TeamMemberDto = {
+        id: 'user-2',
+        email: 'ada@example.com',
+        name: 'Ada Lovelace',
+        role: Role.EDITOR,
+      };
+      mockTeamsService.changeMemberRole.mockResolvedValue(member);
+
+      await expect(
+        controller.changeMemberRole('user-2', { role: Role.EDITOR }, admin),
+      ).resolves.toBe(member);
+      expect(mockTeamsService.changeMemberRole).toHaveBeenCalledWith(
+        'admin-1',
+        'user-2',
+        Role.EDITOR,
+      );
+    });
+  });
+
+  describe('removeMember', () => {
+    it("passes the admin's id and the target to teamsService.removeMember", async () => {
+      mockTeamsService.removeMember.mockResolvedValue(undefined);
+
+      await expect(
+        controller.removeMember('user-2', admin),
+      ).resolves.toBeUndefined();
+      expect(mockTeamsService.removeMember).toHaveBeenCalledWith(
+        'admin-1',
+        'user-2',
+      );
     });
   });
 

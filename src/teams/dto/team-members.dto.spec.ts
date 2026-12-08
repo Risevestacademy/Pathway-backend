@@ -2,7 +2,10 @@ import { describe, expect, it } from '@jest/globals';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { Role } from '../../generated/prisma/client';
-import { GetTeamMembersQueryDto } from './team-members.dto';
+import {
+  GetTeamMembersQueryDto,
+  UpdateTeamMemberRoleDto,
+} from './team-members.dto';
 
 const check = async (plain: object) => {
   const dto = plainToInstance(GetTeamMembersQueryDto, plain);
@@ -44,4 +47,23 @@ describe('GetTeamMembersQueryDto', () => {
       0,
     );
   });
+});
+
+describe('UpdateTeamMemberRoleDto', () => {
+  const errorsFor = (plain: object) =>
+    validate(plainToInstance(UpdateTeamMemberRoleDto, plain));
+
+  it.each([Role.EDITOR, Role.REVIEWER, Role.PUBLISHER, Role.ADMIN])(
+    'accepts %s',
+    async (role) => {
+      expect(await errorsFor({ role })).toHaveLength(0);
+    },
+  );
+
+  it.each([{ role: Role.USER }, { role: 'OWNER' }, {}])(
+    'rejects %j',
+    async (body) => {
+      expect(await errorsFor(body)).not.toHaveLength(0);
+    },
+  );
 });

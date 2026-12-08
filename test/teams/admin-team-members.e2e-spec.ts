@@ -184,7 +184,7 @@ describe('Admin team members (e2e)', () => {
         Object.values(operations as Record<string, { tags?: string[] }>),
       );
 
-    expect(teamOperations).toHaveLength(4);
+    expect(teamOperations).toHaveLength(6);
     expect(
       teamOperations.every(
         (operation) => operation.tags?.join() === 'Admin - Teams',

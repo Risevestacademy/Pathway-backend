@@ -66,8 +66,16 @@ describe('JwtStrategy', () => {
       expect(result).toEqual({
         id: activeRow.id,
         email: activeRow.email,
-        role: basePayload.role,
+        role: activeRow.role,
       });
+    });
+
+    it('returns the role from the DB row, not the payload', async () => {
+      findActive.mockResolvedValue({ ...activeRow, role: 'EDITOR' });
+
+      const result = await strategy.validate({ ...basePayload, role: 'ADMIN' });
+
+      expect(result.role).toBe('EDITOR');
     });
 
     it('returns the email from the DB row, not the payload', async () => {

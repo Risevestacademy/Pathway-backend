@@ -8,6 +8,7 @@ import { Prisma, Role } from '../generated/prisma/client';
 import { PrismaService } from '../prisma';
 import { AnalyticsService } from '../analytics';
 import { NotificationService } from '../notifications';
+import { UsersService } from '../users';
 
 type InviteRow = {
   id: string;
@@ -110,6 +111,7 @@ describe('TeamsService', () => {
         { provide: AnalyticsService, useValue: mockAnalyticsService },
         { provide: NotificationService, useValue: mockNotificationService },
         { provide: ConfigService, useValue: mockConfigService },
+        { provide: UsersService, useValue: { updateRole: jest.fn() } },
       ],
     }).compile();
 
