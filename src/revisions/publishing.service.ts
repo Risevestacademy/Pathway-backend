@@ -353,6 +353,8 @@ export class PublishingService {
         const baseVersion = currentVersions.get(
           versionKey(change.contentType, change.contentId),
         )!;
+        const revisionCareerId =
+          session.contextType === 'CAREER' ? session.contextId : null;
         await tx.contentRevision.upsert({
           where: {
             sessionId_contentType_contentId: {
@@ -365,7 +367,7 @@ export class PublishingService {
             sessionId: session.id,
             contentType: change.contentType,
             contentId: change.contentId,
-            careerId: session.contextId,
+            careerId: revisionCareerId,
             baseVersion,
             snapshot: change.snapshot as Prisma.InputJsonValue,
             status: session.status,
@@ -434,7 +436,6 @@ export class PublishingService {
           contentId: true,
           baseVersion: true,
           snapshot: true,
-          careerId: true,
         },
         orderBy: [{ contentType: 'asc' }, { contentId: 'asc' }],
       });
@@ -587,7 +588,6 @@ export class PublishingService {
           contentId: true,
           baseVersion: true,
           snapshot: true,
-          careerId: true,
           createdBy: {
             select: {
               profile: { select: { firstName: true, lastName: true } },
@@ -824,7 +824,6 @@ export class PublishingService {
           contentId: true,
           baseVersion: true,
           snapshot: true,
-          careerId: true,
         },
         orderBy: [{ contentType: 'asc' }, { contentId: 'asc' }],
       });

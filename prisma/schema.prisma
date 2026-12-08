@@ -907,7 +907,7 @@ model ContentRevision {
   contentType ContentType
   contentId   String
   sessionId   String?
-  careerId    String
+  careerId    String?
   baseVersion Int
   snapshot    Json
   status      RevisionStatus @default(DRAFT)
@@ -916,7 +916,7 @@ model ContentRevision {
   updatedAt   DateTime       @updatedAt
   publishedAt DateTime?
 
-  career        Career                        @relation(fields: [careerId], references: [id], onDelete: Cascade)
+  career        Career?                       @relation(fields: [careerId], references: [id], onDelete: SetNull)
   createdBy     User                          @relation(fields: [createdById], references: [id])
   session       RevisionSession?              @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   reviews       Review[]

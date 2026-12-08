@@ -265,4 +265,30 @@ describe('PublishingService › saveDraft', () => {
     // Both upserts still run.
     expect(txMock.contentRevision.upsert).toHaveBeenCalledTimes(2);
   });
+
+  it('sets careerId to null when the session context is not CAREER', async () => {
+    const { service, txMock } = ctx();
+    const stageSession = sessionRow({
+      status: RevisionStatus.DRAFT,
+      createdById: 'user-1',
+      contextType: 'PATHWAY_STAGE',
+      contextId: 'stage-1',
+    });
+    lockTo(txMock, stageSession);
+    seedCurrentVersion(txMock, [1]);
+    txMock.contentRevision.upsert.mockResolvedValue({});
+    txMock.contentRevision.deleteMany.mockResolvedValue({ count: 0 });
+    txMock.revisionSession.findUniqueOrThrow.mockResolvedValue(stageSession);
+
+    await service.saveDraft('session-1', baseDto, 'user-1');
+
+    expect(txMock.contentRevision.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          sessionId: 'session-1',
+          careerId: null,
+        }),
+      }),
+    );
+  });
 });
