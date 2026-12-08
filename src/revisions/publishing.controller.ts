@@ -50,6 +50,7 @@ import {
   ApprovedSessionsQueryDto,
   ApprovedSessionsResponseDto,
 } from './dto/approved-sessions.dto';
+import { SessionReviewsResponseDto } from './dto/session-reviews.dto';
 
 @ApiTags('Admin - Sessions')
 @ApiBearerAuth()
@@ -615,6 +616,40 @@ export class PublishingController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<SnapshotResponseDto> {
     return this.publishing.getSnapshots(sessionId, {
+      id: user.id,
+      role: user.role,
+    });
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // GET /admin/sessions/:sessionId/reviews
+  // ───────────────────────────────────────────────────────────────────
+
+  @ApiOperation({
+    summary: "A session's reviews",
+    description: [
+      "Creator or REVIEWER+. Returns the session's Review rows, newest first.",
+      "Each row carries the decision, the reviewer's note (if any), the",
+      "reviewer's display name, and the timestamp.",
+      '',
+      'For a CHANGES_REQUESTED session, this is how the editor reads what to fix.',
+    ].join('\n'),
+  })
+  @ApiParam({ name: 'sessionId', format: 'uuid' })
+  @ApiResponse({ status: 200, type: SessionReviewsResponseDto })
+  @ApiResponse({ status: 401, description: 'Access token missing or invalid' })
+  @ApiResponse({
+    status: 403,
+    description: 'FORBIDDEN — not the creator and below REVIEWER',
+  })
+  @ApiResponse({ status: 404, description: 'SESSION_NOT_FOUND' })
+  @Get(':sessionId/reviews')
+  @MinRole(Role.EDITOR)
+  getSessionReviews(
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<SessionReviewsResponseDto> {
+    return this.publishing.getSessionReviews(sessionId, {
       id: user.id,
       role: user.role,
     });
