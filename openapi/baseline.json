@@ -202,6 +202,45 @@
         ]
       }
     },
+    "/me/account": {
+      "delete": {
+        "operationId": "MeController_deleteAccount",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Account deleted"
+          },
+          "400": {
+            "description": "Validation error, or Google-only account (PASSWORD_NOT_SET)"
+          },
+          "401": {
+            "description": "Missing/invalid token or wrong current password"
+          },
+          "403": {
+            "description": "Staff accounts cannot delete themselves"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete the signed-in account",
+        "tags": [
+          "Me - Settings - Account"
+        ]
+      }
+    },
     "/data-exports/download": {
       "get": {
         "operationId": "DataExportsController_download",
@@ -1819,6 +1858,76 @@
           }
         ],
         "summary": "Get a career in any status",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/admin/careers/{careerId}/history": {
+      "get": {
+        "description": "Minimum role: REVIEWER. One row per published version, newest first, with who submitted and approved it and what it touched. Only the newest version is live. Pass a row's sessionId to GET /admin/sessions/:sessionId/snapshots to see exactly what was published. Paginated with an opaque cursor.",
+        "operationId": "AdminCareersController_getCareerHistory",
+        "parameters": [
+          {
+            "name": "careerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from a previous response's `nextCursor`. Omit for the first page.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareerHistoryResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "careerId is not a UUID, the limit is out of range (VALIDATION_ERROR), or the cursor is malformed (INVALID_CURSOR)"
+          },
+          "401": {
+            "description": "Access token missing or invalid"
+          },
+          "403": {
+            "description": "The user is below REVIEWER"
+          },
+          "404": {
+            "description": "Career not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List a career's published versions",
         "tags": [
           "Admin"
         ]
@@ -3619,6 +3728,11 @@
             "description": "type is not an OpportunityType, careerId or excludeId is not a UUID, saved is not a boolean, or another query value is invalid (VALIDATION_ERROR). Also SAVED_FILTER_REQUIRES_AUTH when saved=true is sent without authentication."
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "summary": "List visible opportunities",
         "tags": [
           "Opportunities"
@@ -4854,76 +4968,6 @@
           "Admin - Sessions"
         ]
       }
-    },
-    "/admin/careers/{careerId}/history": {
-      "get": {
-        "description": "Minimum role: REVIEWER. One row per published version, newest first, with who submitted and approved it and what it touched. Only the newest version is live. Pass a row's sessionId to GET /admin/sessions/:sessionId/snapshots to see exactly what was published. Paginated with an opaque cursor.",
-        "operationId": "AdminCareersController_getCareerHistory",
-        "parameters": [
-          {
-            "name": "careerId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "description": "Opaque cursor from a previous response's `nextCursor`. Omit for the first page.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CareerHistoryResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "careerId is not a UUID, the limit is out of range (VALIDATION_ERROR), or the cursor is malformed (INVALID_CURSOR)"
-          },
-          "401": {
-            "description": "Access token missing or invalid"
-          },
-          "403": {
-            "description": "The user is below REVIEWER"
-          },
-          "404": {
-            "description": "Career not found"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List a career's published versions",
-        "tags": [
-          "Admin"
-        ]
-      }
     }
   },
   "info": {
@@ -5314,6 +5358,25 @@
         },
         "required": [
           "code"
+        ]
+      },
+      "DeleteAccountDto": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "example": "OldPassword123!",
+            "description": "The password currently on the account."
+          },
+          "confirm": {
+            "type": "string",
+            "example": "DELETE",
+            "description": "Type \"DELETE\" exactly to confirm."
+          }
+        },
+        "required": [
+          "currentPassword",
+          "confirm"
         ]
       },
       "NotificationItemDto": {
@@ -7483,6 +7546,30 @@
           "source"
         ]
       },
+      "AdminPathwayStageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "order": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "order"
+        ]
+      },
       "AdminSkillRefDto": {
         "type": "object",
         "properties": {
@@ -7506,6 +7593,10 @@
           },
           "title": {
             "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
           },
           "url": {
             "type": "string"
@@ -7531,6 +7622,21 @@
               "UNKNOWN"
             ]
           },
+          "certificationCost": {
+            "type": "string",
+            "nullable": true,
+            "description": "Decimal serialized as a string. Null for a free resource."
+          },
+          "certificationCurrency": {
+            "type": "string",
+            "nullable": true,
+            "example": "USD",
+            "description": "ISO 4217 code, set whenever certificationCost is"
+          },
+          "curationRationale": {
+            "type": "string",
+            "description": "Why the resource belongs in the roadmap. Staff only: learner endpoints never return it."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -7542,17 +7648,34 @@
           "lastCheckedDate": {
             "format": "date-time",
             "type": "string"
+          },
+          "estimatedWeeks": {
+            "type": "number",
+            "nullable": true
+          },
+          "outcomes": {
+            "description": "What the learner gets from it, in display order.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "id",
           "title",
+          "description",
           "url",
           "type",
           "provider",
           "costStatus",
+          "certificationCost",
+          "certificationCurrency",
+          "curationRationale",
           "status",
-          "lastCheckedDate"
+          "lastCheckedDate",
+          "estimatedWeeks",
+          "outcomes"
         ]
       },
       "AdminPathwayStepDto": {
@@ -7560,6 +7683,11 @@
         "properties": {
           "id": {
             "type": "string"
+          },
+          "stageId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The stage the step belongs to, or null for a step with none."
           },
           "order": {
             "type": "number"
@@ -7596,6 +7724,7 @@
         },
         "required": [
           "id",
+          "stageId",
           "order",
           "title",
           "description",
@@ -7619,6 +7748,13 @@
             "type": "string",
             "nullable": true
           },
+          "stages": {
+            "description": "The pathway stages, in order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminPathwayStageDto"
+            }
+          },
           "steps": {
             "type": "array",
             "items": {
@@ -7630,6 +7766,7 @@
           "id",
           "title",
           "description",
+          "stages",
           "steps"
         ]
       },
@@ -7762,6 +7899,80 @@
           "skills",
           "outlook",
           "pathway"
+        ]
+      },
+      "CareerHistoryEntryDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "example": 3,
+            "description": "The publish this row was, counting from 1 for the first"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isLive": {
+            "type": "boolean",
+            "description": "True only for the newest version"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Open GET /admin/sessions/:sessionId/snapshots to view this version"
+          },
+          "submittedBy": {
+            "type": "string",
+            "nullable": true,
+            "example": "Ada Lovelace",
+            "description": "The session creator's name, or null if it has none"
+          },
+          "approvedBy": {
+            "type": "string",
+            "nullable": true,
+            "example": "Grace Hopper",
+            "description": "The reviewer on the APPROVED review, or null if there is none or it has no name"
+          },
+          "revisionCount": {
+            "type": "number",
+            "example": 4
+          },
+          "changeSummary": {
+            "type": "string",
+            "example": "1 career, 1 pathway, 2 stages published",
+            "description": "What the session touched, by content type"
+          }
+        },
+        "required": [
+          "version",
+          "publishedAt",
+          "isLive",
+          "sessionId",
+          "submittedBy",
+          "approvedBy",
+          "revisionCount",
+          "changeSummary"
+        ]
+      },
+      "CareerHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareerHistoryEntryDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor to pass as `?cursor=` for the next page, or null on the last page"
+          }
+        },
+        "required": [
+          "versions",
+          "nextCursor"
         ]
       },
       "RetireCareerResponseDto": {
@@ -12306,6 +12517,26 @@
           "stale"
         ]
       },
+      "InReviewSessionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InReviewSessionSummaryDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Cursor to pass as `?cursor=` for the next page, or null if this is the last page."
+          }
+        },
+        "required": [
+          "sessions",
+          "nextCursor"
+        ]
+      },
       "ApprovedSessionSummaryDto": {
         "type": "object",
         "properties": {
@@ -12384,26 +12615,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ApprovedSessionSummaryDto"
-            }
-          },
-          "nextCursor": {
-            "type": "string",
-            "nullable": true,
-            "description": "Cursor to pass as `?cursor=` for the next page, or null if this is the last page."
-          }
-        },
-        "required": [
-          "sessions",
-          "nextCursor"
-        ]
-      },
-      "InReviewSessionsResponseDto": {
-        "type": "object",
-        "properties": {
-          "sessions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/InReviewSessionSummaryDto"
             }
           },
           "nextCursor": {
@@ -13443,80 +13654,6 @@
         "required": [
           "status",
           "score"
-        ]
-      },
-      "CareerHistoryEntryDto": {
-        "type": "object",
-        "properties": {
-          "version": {
-            "type": "number",
-            "example": 3,
-            "description": "The publish this row was, counting from 1 for the first"
-          },
-          "publishedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "isLive": {
-            "type": "boolean",
-            "description": "True only for the newest version"
-          },
-          "sessionId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Open GET /admin/sessions/:sessionId/snapshots to view this version"
-          },
-          "submittedBy": {
-            "type": "string",
-            "nullable": true,
-            "example": "Ada Lovelace",
-            "description": "The session creator's name, or null if it has none"
-          },
-          "approvedBy": {
-            "type": "string",
-            "nullable": true,
-            "example": "Grace Hopper",
-            "description": "The reviewer on the APPROVED review, or null if there is none or it has no name"
-          },
-          "revisionCount": {
-            "type": "number",
-            "example": 4
-          },
-          "changeSummary": {
-            "type": "string",
-            "example": "1 career, 1 pathway, 2 stages published",
-            "description": "What the session touched, by content type"
-          }
-        },
-        "required": [
-          "version",
-          "publishedAt",
-          "isLive",
-          "sessionId",
-          "submittedBy",
-          "approvedBy",
-          "revisionCount",
-          "changeSummary"
-        ]
-      },
-      "CareerHistoryResponseDto": {
-        "type": "object",
-        "properties": {
-          "versions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CareerHistoryEntryDto"
-            }
-          },
-          "nextCursor": {
-            "type": "string",
-            "nullable": true,
-            "description": "Cursor to pass as `?cursor=` for the next page, or null on the last page"
-          }
-        },
-        "required": [
-          "versions",
-          "nextCursor"
         ]
       }
     }

@@ -14,6 +14,7 @@ import {
   toCareerRequirements,
   toCareerDetail,
 } from './career.mappers';
+import { adminCareerDetailSelect } from '../admin-career-read';
 
 // ─── helpers ─────────────────────────────────────────────────────────
 const dec = (v: string | null) => (v === null ? null : { toString: () => v });
@@ -558,6 +559,24 @@ describe('toCareerRequirements', () => {
       expect(careerDetailSelect.pathway).toEqual({
         select: { id: true, steps: { select: { id: true } } },
       });
+    });
+  });
+
+  describe('learner resource selects', () => {
+    const learnerResource =
+      careerRequirementsSelect.resources.select.resource.select;
+
+    it('never select curationRationale', () => {
+      expect(learnerResource).not.toHaveProperty('curationRationale');
+    });
+
+    it('are not shared with the admin read', () => {
+      const adminResource =
+        adminCareerDetailSelect.pathway.select.steps.select.resources.select
+          .resource.select;
+
+      expect(adminResource).toHaveProperty('curationRationale', true);
+      expect(adminResource).not.toBe(learnerResource);
     });
   });
 });
