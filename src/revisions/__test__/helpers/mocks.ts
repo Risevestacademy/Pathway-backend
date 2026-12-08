@@ -148,6 +148,7 @@ export const makePrismaMock = (txMock: TxMock) => ({
   career: {
     findUnique: jest.fn(),
   },
+  review: { findMany: jest.fn() },
 });
 
 export type PrismaMock = ReturnType<typeof makePrismaMock>;

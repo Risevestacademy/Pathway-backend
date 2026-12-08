@@ -191,6 +191,117 @@ describe('PublishingService › createSession', () => {
     expect(analyticsMock.capture).not.toHaveBeenCalled();
   });
 
+  it('contextId known + only session is CHANGES_REQUESTED → creates a new session (no 409)', async () => {
+    const { service, prismaMock, txMock, analyticsMock } = ctx();
+    // CHANGES_REQUESTED is not in OPEN_SESSION_STATUSES, so the pre-check
+    // finds nothing.
+    prismaMock.revisionSession.findFirst.mockResolvedValue(null);
+    txMock.$queryRaw.mockResolvedValueOnce([]);
+    txMock.career.findUnique.mockResolvedValue({ id: 'career-1' });
+    txMock.revisionSession.findFirst.mockResolvedValue(null); // in-tx check
+    txMock.revisionSession.create.mockImplementation(async (args) => ({
+      id: 'session-after-cr',
+      contextType: args.data.contextType,
+      contextId: args.data.contextId,
+      status: RevisionStatus.DRAFT,
+      createdById: args.data.createdById,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+      submittedAt: null,
+      publishedAt: null,
+      createdCareer: args.data.createdCareer,
+      revisions: [],
+    }));
+
+    const result = await service.createSession(
+      {
+        contextType: 'CAREER' as ContentType,
+        contextId: 'career-1',
+      } as never,
+      'user-1',
+    );
+
+    expect(result).toMatchObject({
+      id: 'session-after-cr',
+      status: RevisionStatus.DRAFT,
+    });
+    expect(analyticsMock.capture).toHaveBeenCalledTimes(1);
+
+    // Regression guard: the open-session filter must NOT include
+    // CHANGES_REQUESTED. If someone re-adds it to OPEN_SESSION_STATUSES,
+    // this assertion fails.
+    expect(prismaMock.revisionSession.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          status: {
+            in: expect.not.arrayContaining([RevisionStatus.CHANGES_REQUESTED]),
+          },
+        }),
+      }),
+    );
+  });
+
+  it('contextId known + only session is IN_REVIEW → SESSION_ALREADY_OPEN (regression)', async () => {
+    const { service, prismaMock, txMock } = ctx();
+    prismaMock.revisionSession.findFirst.mockResolvedValue({
+      ...sessionRow({ status: RevisionStatus.IN_REVIEW }),
+      id: 'existing-ir',
+    });
+
+    const error = await service
+      .createSession(
+        {
+          contextType: 'CAREER' as ContentType,
+          contextId: 'career-1',
+        } as never,
+        'user-1',
+      )
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(DomainException);
+    expect(error).toMatchObject({
+      code: 'SESSION_ALREADY_OPEN',
+      details: { sessionId: 'existing-ir' },
+    });
+    expect((error as DomainException).getStatus()).toBe(HttpStatus.CONFLICT);
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('contextId known + only session is APPROVED → creates a new session (regression)', async () => {
+    const { service, prismaMock, txMock, analyticsMock } = ctx();
+    prismaMock.revisionSession.findFirst.mockResolvedValue(null); // pre-check: none
+    txMock.$queryRaw.mockResolvedValueOnce([]);
+    txMock.career.findUnique.mockResolvedValue({ id: 'career-1' });
+    txMock.revisionSession.findFirst.mockResolvedValue(null); // in-tx check
+    txMock.revisionSession.create.mockImplementation(async (args) => ({
+      id: 'session-approved-followup',
+      contextType: args.data.contextType,
+      contextId: args.data.contextId,
+      status: RevisionStatus.DRAFT,
+      createdById: args.data.createdById,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+      submittedAt: null,
+      publishedAt: null,
+      createdCareer: args.data.createdCareer,
+      revisions: [],
+    }));
+
+    const result = await service.createSession(
+      {
+        contextType: 'CAREER' as ContentType,
+        contextId: 'career-1',
+      } as never,
+      'user-1',
+    );
+
+    expect(result).toMatchObject({
+      id: 'session-approved-followup',
+      status: RevisionStatus.DRAFT,
+    });
+    expect(analyticsMock.capture).toHaveBeenCalledTimes(1);
+  });
+
   // ── contextId null: new context root ──────────────────────────────
 
   it('contextId:null + non-CAREER → UNSUPPORTED_CONTENT_TYPE, no career.create', async () => {
