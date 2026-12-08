@@ -20,7 +20,6 @@ import { ReferenceModule } from './reference/reference.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { FeedbackModule } from './feedback';
 import { TeamsModule } from './teams';
-import { ContentRevisionsModule } from './catalog/content-revisions/content-revisions.module';
 import { OpportunitiesModule } from './opportunities';
 import { CloudinaryModule } from './cloudinary/cloudinary.module';
 import { DashboardModule } from './dashboard';
@@ -52,7 +51,6 @@ import { ScheduleModule } from '@nestjs/schedule';
     AnalyticsModule,
     FeedbackModule,
     TeamsModule,
-    ContentRevisionsModule,
     OpportunitiesModule,
     CloudinaryModule,
     DashboardModule,

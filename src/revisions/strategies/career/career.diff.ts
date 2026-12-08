@@ -21,11 +21,9 @@ import type { CareerSnapshot } from './career.types';
 /**
  * Render a career revision plan as SectionChanges.
  *
- * Pure derivation from plan.operations. Does not touch the old
- * ReviewerDiffFormatter — that formatter belonged to the old career-only
- * response shape and is being retired. The new session diff contract
- * (SectionChanges[] with contentType, grouping by entity) is what we emit
- * here, from the plan's own data.
+ * Pure derivation from plan.operations. Emits the session diff contract
+ * (SectionChanges[] with contentType, grouping by entity) from the plan's
+ * own data.
  */
 export function careerDiffSections(
   plan: RevisionPlan,

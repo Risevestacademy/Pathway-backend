@@ -29,26 +29,6 @@ export interface AnalyticsEventMap {
   staff_invite_revoked: { role: Role };
   staff_invite_accepted: { role: Role };
   career_deleted: { careerId: string };
-  revision_submitted: {
-    revisionId: string;
-    careerId: string;
-    baseVersion: number;
-  };
-  revision_rebased: {
-    revisionId: string;
-    careerId: string;
-    newBaseVersion: number;
-  };
-  revision_reviewed: {
-    revisionId: string;
-    careerId: string;
-    decision: ReviewDecision;
-  };
-  revision_published: {
-    revisionId: string;
-    careerId: string;
-    newVersion: number;
-  };
   career_status_changed: { oldStatus: CareerStatus; newStatus: CareerStatus };
   revision_session_created: {
     sessionId: string;

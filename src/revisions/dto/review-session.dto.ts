@@ -6,9 +6,7 @@ import { ReviewDecision } from '../../generated/prisma/client';
  * POST /admin/sessions/:sessionId/review
  *
  * The note is NEVER logged or sent to analytics. It lives only on the
- * Review row. Capped at 2000 characters (same as the old ReviewRevisionDto;
- * check src/catalog/content-revisions/dto/review-revision.dto.ts to confirm
- * before merge — if it used a different cap, use that cap here).
+ * Review row. Capped at 2000 characters.
  */
 export class ReviewSessionDto {
   @ApiProperty({ enum: ReviewDecision, example: ReviewDecision.APPROVED })

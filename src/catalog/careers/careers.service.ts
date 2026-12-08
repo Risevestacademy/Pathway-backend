@@ -8,11 +8,6 @@ import {
 import { PrismaService } from '../../prisma';
 import { AnalyticsService } from '../../analytics';
 import { DomainException } from '../../common';
-import {
-  CAREER_SNAPSHOT_SCHEMA_VERSION,
-  type CareerSnapshot,
-  type CareerSnapshotCareer,
-} from '../content-revisions';
 import { GetCareersQueryDto } from './dto/get-careers-query.dto';
 import {
   CareerStatus,
@@ -47,7 +42,12 @@ import {
   toCareerDetail,
 } from '../careers/mappers/career.mappers';
 import { randomUUID } from 'crypto';
-import { decodeCursor } from '../../revisions';
+import {
+  CAREER_SNAPSHOT_SCHEMA_VERSION,
+  type CareerSnapshot,
+  type CareerSnapshotCareer,
+  decodeCursor,
+} from '../../revisions';
 import {
   atOrOlderThanWhere,
   CAREER_HISTORY_CURSOR,
@@ -62,7 +62,16 @@ import {
   GetCareerHistoryQueryDto,
 } from './dto/career-history.dto';
 
-const initialSnapshot = (career: CareerSnapshotCareer): CareerSnapshot => ({
+type InitialCareerSnapshot = CareerSnapshot & {
+  pathway: null;
+  steps: [];
+  outlook: [];
+  resources: [];
+};
+
+const initialSnapshot = (
+  career: CareerSnapshotCareer,
+): InitialCareerSnapshot => ({
   schemaVersion: CAREER_SNAPSHOT_SCHEMA_VERSION,
   career,
   pathway: null,

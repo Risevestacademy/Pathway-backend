@@ -152,6 +152,8 @@ system is young. (ii) Never delete — dead code accrues.
 **Consequences.** Two modules coexist for one or two sprints. The deprecation
 markers keep new code out. Deletion is its own ticket.
 
+**Status.** Done: the old module and its routes have been deleted.
+
 ## ADR-9: Source is its own content root
 
 **Context.** `OutlookData.sourceId` is a foreign key to `Source`. Editors
