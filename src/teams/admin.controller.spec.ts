@@ -6,6 +6,13 @@ import { TeamsService } from './teams.service';
 import type { GetInvitesQueryDto } from './dto/get-invites-query.dto';
 import type { InviteListResponseDto } from './dto/invite-list-response.dto';
 import type { RevokeInviteResponseDto } from './dto/revoke-invite-response.dto';
+import type {
+  GetTeamMembersQueryDto,
+  TeamMemberListResponseDto,
+} from './dto/team-members.dto';
+import { Role } from '../generated/prisma/client';
+import { ROLE_RANK } from '../common';
+import { MIN_ROLE_KEY } from '../common/decorators/min-role.decorator';
 
 describe('AdminTeamsController', () => {
   let controller: AdminTeamsController;
@@ -16,6 +23,10 @@ describe('AdminTeamsController', () => {
     revokeInvite:
       jest.fn<
         (id: string, adminId: string) => Promise<RevokeInviteResponseDto>
+      >(),
+    listMembers:
+      jest.fn<
+        (query: GetTeamMembersQueryDto) => Promise<TeamMemberListResponseDto>
       >(),
   };
 
@@ -59,6 +70,33 @@ describe('AdminTeamsController', () => {
 
       expect(mockTeamsService.getInvites).toHaveBeenCalledWith(query);
       expect(result).toEqual(list);
+    });
+  });
+
+  describe('listMembers', () => {
+    it('passes the query to teamsService.listMembers and returns its result', async () => {
+      const query: GetTeamMembersQueryDto = {
+        role: Role.EDITOR,
+        limit: 10,
+        cursor: 'abc',
+      };
+      const page: TeamMemberListResponseDto = { items: [], nextCursor: null };
+      mockTeamsService.listMembers.mockResolvedValue(page);
+
+      await expect(controller.listMembers(query)).resolves.toBe(page);
+      expect(mockTeamsService.listMembers).toHaveBeenCalledWith(query);
+    });
+
+    it('is guarded at ADMIN', () => {
+      expect(Reflect.getMetadata(MIN_ROLE_KEY, AdminTeamsController)).toBe(
+        ROLE_RANK[Role.ADMIN],
+      );
+      expect(
+        Reflect.getMetadata(
+          MIN_ROLE_KEY,
+          AdminTeamsController.prototype.listMembers,
+        ),
+      ).toBeUndefined();
     });
   });
 
