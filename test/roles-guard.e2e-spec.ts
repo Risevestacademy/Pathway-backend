@@ -160,8 +160,8 @@ describe('RolesGuard (e2e)', () => {
     expect(response.body).toEqual({ ok: true });
   });
 
-  it('keeps rejecting a token issued before the user was promoted', async () => {
-    await probe().set('Authorization', `Bearer ${preAdminToken}`).expect(403);
+  it('applies a promotion to a token issued before it', async () => {
+    await probe().set('Authorization', `Bearer ${preAdminToken}`).expect(200);
   });
 
   describe('@MinRole', () => {

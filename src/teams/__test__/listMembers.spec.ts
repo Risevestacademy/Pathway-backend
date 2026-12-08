@@ -7,6 +7,7 @@ import { Role } from '../../generated/prisma/client';
 import { NotificationService } from '../../notifications';
 import { PrismaService } from '../../prisma';
 import { encodeCursor } from '../../revisions';
+import { UsersService } from '../../users';
 import type { TeamMemberRow } from '../team-members';
 import { TeamsService } from '../teams.service';
 
@@ -95,6 +96,7 @@ describe('TeamsService › listMembers', () => {
         { provide: AnalyticsService, useValue: { capture: jest.fn() } },
         { provide: NotificationService, useValue: { send: jest.fn() } },
         { provide: ConfigService, useValue: { get: jest.fn() } },
+        { provide: UsersService, useValue: { updateRole: jest.fn() } },
       ],
     }).compile();
 

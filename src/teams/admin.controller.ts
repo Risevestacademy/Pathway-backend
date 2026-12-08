@@ -3,14 +3,18 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
 import {
   ApiOperation,
+  ApiParam,
   ApiResponse,
   ApiTags,
   ApiBearerAuth,
@@ -31,7 +35,9 @@ import { CreateStaffInviteDto } from './dto/create-staff-invite.dto';
 import { CreateStaffInviteResponseDto } from './dto/create-staff-invite-response.dto';
 import {
   GetTeamMembersQueryDto,
+  TeamMemberDto,
   TeamMemberListResponseDto,
+  UpdateTeamMemberRoleDto,
 } from './dto/team-members.dto';
 
 @ApiTags('Admin - Teams')
@@ -95,6 +101,72 @@ export class AdminTeamsController {
     @Query() query: GetTeamMembersQueryDto,
   ): Promise<TeamMemberListResponseDto> {
     return this.teamsService.listMembers(query);
+  }
+
+  @ApiOperation({
+    summary: "Change a staff member's role",
+    description:
+      "Minimum role: ADMIN. Sets a new staff role and revokes the member's refresh tokens. The new role applies on their next request. USER is not accepted; remove the member with DELETE instead. Setting the current role changes nothing.",
+  })
+  @ApiParam({ name: 'userId', format: 'uuid' })
+  @ApiResponse({ status: 200, type: TeamMemberDto })
+  @ApiResponse({
+    status: 400,
+    description: 'userId is not a UUID, or role is not a staff role',
+  })
+  @ApiResponse({ status: 401, description: 'Access token missing or invalid' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'The user is not an admin, or is changing their own role (CANNOT_CHANGE_OWN_ROLE)',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'No staff member with this id (MEMBER_NOT_FOUND)',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'The change would leave no admin (LAST_ADMIN)',
+  })
+  @Patch('teams/members/:userId')
+  async changeMemberRole(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body() dto: UpdateTeamMemberRoleDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<TeamMemberDto> {
+    return this.teamsService.changeMemberRole(user.id, userId, dto.role);
+  }
+
+  @ApiOperation({
+    summary: 'Remove a staff member',
+    description:
+      "Minimum role: ADMIN. Sets the role to USER and revokes the member's refresh tokens. The account is kept. The new role applies on their next request. Refused while the member has a DRAFT or IN_REVIEW session.",
+  })
+  @ApiParam({ name: 'userId', format: 'uuid' })
+  @ApiResponse({ status: 204, description: 'Member removed from staff' })
+  @ApiResponse({ status: 400, description: 'userId is not a UUID' })
+  @ApiResponse({ status: 401, description: 'Access token missing or invalid' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'The user is not an admin, or is removing themselves (CANNOT_CHANGE_OWN_ROLE)',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'No staff member with this id (MEMBER_NOT_FOUND)',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'The removal would leave no admin (LAST_ADMIN), or the member has open sessions (MEMBER_HAS_OPEN_SESSIONS, details.sessionIds)',
+  })
+  @Delete('teams/members/:userId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async removeMember(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<void> {
+    await this.teamsService.removeMember(user.id, userId);
   }
 
   @ApiOperation({

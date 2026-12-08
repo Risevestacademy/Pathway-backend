@@ -38,22 +38,22 @@ export type TeamMemberRow = Prisma.UserGetPayload<{
   select: typeof teamMemberSelect;
 }>;
 
+export const toTeamMember = (row: TeamMemberRow): TeamMemberDto => ({
+  id: row.id,
+  email: row.email,
+  name: displayName(row.profile),
+  role: row.role,
+});
+
 export const toTeamMemberPage = (
   rows: readonly TeamMemberRow[],
   limit: number,
 ): TeamMemberListResponseDto => {
   const page = rows.slice(0, limit);
 
-  const items: TeamMemberDto[] = page.map((row) => ({
-    id: row.id,
-    email: row.email,
-    name: displayName(row.profile),
-    role: row.role,
-  }));
-
   const last = page.at(-1);
   return {
-    items,
+    items: page.map(toTeamMember),
     nextCursor:
       rows.length > limit && last
         ? encodeCursor(
