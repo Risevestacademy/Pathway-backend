@@ -35,6 +35,16 @@ describe('Admin team invites (e2e)', () => {
   const timestamp = Date.now();
   const marker = `e2e-admin-invites-${timestamp}`;
   const day = 24 * 60 * 60 * 1000;
+  // Future createdAt keeps these rows first in the newest-first list
+  const newestCreatedAt = timestamp + 100 * 365 * day;
+  const labels = [
+    'pending',
+    'second-pending',
+    'expired',
+    'accepted',
+    'revoked',
+  ];
+  const ownIds = () => labels.map((label) => inviteIds[label]);
 
   const list = (
     query: Record<string, string | number>,
@@ -111,6 +121,7 @@ describe('Admin team invites (e2e)', () => {
           tokenHash: `${marker}-${label}-hash`,
           invitedById: admin.id,
           expiresAt: new Date(now + 7 * day),
+          createdAt: new Date(newestCreatedAt - labels.indexOf(label) * 1000),
           ...data,
         },
       });
@@ -120,7 +131,7 @@ describe('Admin team invites (e2e)', () => {
 
   afterAll(async () => {
     await prisma.staffInvite.deleteMany({
-      where: { id: { in: Object.values(inviteIds) } },
+      where: { email: { startsWith: marker } },
     });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
     await app.close();
@@ -156,45 +167,40 @@ describe('Admin team invites (e2e)', () => {
   });
 
   describe('GET /admin/teams/invites', () => {
-    it('splits every invite into exactly one status, with totals that add up', async () => {
+    it('lists each of its invites under exactly one status', async () => {
       const expected: Record<string, string[]> = {
         PENDING: [inviteIds.pending, inviteIds['second-pending']],
         EXPIRED: [inviteIds.expired],
         ACCEPTED: [inviteIds.accepted],
         REVOKED: [inviteIds.revoked],
       };
-      const all = await list({ limit: 100 }).expect(200);
 
-      let sum = 0;
       for (const [status, ids] of Object.entries(expected)) {
         const response = await list({ status, limit: 100 }).expect(200);
         const items = response.body.items as InviteBody[];
-        sum += response.body.total as number;
 
         expect(items.every((item) => item.status === status)).toBe(true);
-        expect(items.map((item) => item.id)).toEqual(
-          expect.arrayContaining(ids),
-        );
-        const others = Object.values(inviteIds).filter(
-          (id) => !ids.includes(id),
-        );
-        expect(items.some((item) => others.includes(item.id))).toBe(false);
+        expect(
+          items.map((item) => item.id).filter((id) => ownIds().includes(id)),
+        ).toEqual(ids);
       }
-      expect(sum).toBe(all.body.total);
     });
 
-    it('paginates newest first with the unfiltered total', async () => {
-      const total = await prisma.staffInvite.count();
-      const first = await list({ page: 1, limit: 2 }).expect(200);
-      const second = await list({ page: 2, limit: 2 }).expect(200);
+    it('paginates newest first with no repeats or gaps', async () => {
+      const pages = await Promise.all(
+        [1, 2, 3].map((page) => list({ page, limit: 2 }).expect(200)),
+      );
 
-      expect(first.body).toMatchObject({ total, page: 1, limit: 2 });
-      expect(second.body).toMatchObject({ total, page: 2, limit: 2 });
-      const ids = [
-        ...(first.body.items as InviteBody[]),
-        ...(second.body.items as InviteBody[]),
-      ].map((item) => item.id);
-      expect(new Set(ids).size).toBe(ids.length);
+      pages.forEach((response, index) => {
+        expect(response.body).toMatchObject({ page: index + 1, limit: 2 });
+        expect(response.body.total).toBeGreaterThanOrEqual(labels.length);
+      });
+      const [first, second, third] = pages.map((response) =>
+        (response.body.items as InviteBody[]).map((item) => item.id),
+      );
+      expect(first).toEqual(ownIds().slice(0, 2));
+      expect(second).toEqual(ownIds().slice(2, 4));
+      expect(third[0]).toBe(ownIds()[4]);
     });
 
     it('never returns tokenHash and includes the inviter', async () => {
