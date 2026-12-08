@@ -157,8 +157,6 @@ makes any open revision against that root stale on submit and publish.
 - Sources publish before outlook entries that reference them. See
   `PUBLISH_ORDER_*` and `ADR-9`.
 
-## Migration status
+## Content types
 
-This module serves `CAREER`, `RESOURCE`, `SKILL`, `SOURCE`, `OUTLOOK`, `PATHWAY`, `PATHWAY_STEP`, `PATHWAY_STAGE`, `PATHWAY_STEP_TASK` and `QUIZ_QUESTION`. The old module at
-`src/catalog/content-revisions/` is deprecated and will be deleted once the new
-system has been exercised in a real workflow. See its `DEPRECATED.md`.
+This module serves `CAREER`, `RESOURCE`, `SKILL`, `SOURCE`, `OUTLOOK`, `PATHWAY`, `PATHWAY_STEP`, `PATHWAY_STAGE`, `PATHWAY_STEP_TASK` and `QUIZ_QUESTION`.
