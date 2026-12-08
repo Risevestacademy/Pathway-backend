@@ -69,7 +69,7 @@ import { MineSessionsResponseDto } from './dto/mine-sessions.dto';
 // ─────────────────────────────────────────────────────────────────────
 
 /** Statuses that are considered "open" for the find-open-session query. */
-const OPEN_SESSION_STATUSES: RevisionStatus[] = [
+export const OPEN_SESSION_STATUSES: RevisionStatus[] = [
   RevisionStatus.DRAFT,
   RevisionStatus.IN_REVIEW,
 ];

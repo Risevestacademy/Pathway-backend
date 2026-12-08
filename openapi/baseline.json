@@ -1340,6 +1340,113 @@
         ]
       }
     },
+    "/admin/teams/members/{userId}": {
+      "patch": {
+        "description": "Minimum role: ADMIN. Sets a new staff role and revokes the member's refresh tokens. The new role applies on their next request. USER is not accepted; remove the member with DELETE instead. Setting the current role changes nothing.",
+        "operationId": "AdminTeamsController_changeMemberRole",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTeamMemberRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamMemberDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "userId is not a UUID, or role is not a staff role"
+          },
+          "401": {
+            "description": "Access token missing or invalid"
+          },
+          "403": {
+            "description": "The user is not an admin, or is changing their own role (CANNOT_CHANGE_OWN_ROLE)"
+          },
+          "404": {
+            "description": "No staff member with this id (MEMBER_NOT_FOUND)"
+          },
+          "409": {
+            "description": "The change would leave no admin (LAST_ADMIN)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a staff member's role",
+        "tags": [
+          "Admin - Teams"
+        ]
+      },
+      "delete": {
+        "description": "Minimum role: ADMIN. Sets the role to USER and revokes the member's refresh tokens. The account is kept. The new role applies on their next request. Refused while the member has a DRAFT or IN_REVIEW session.",
+        "operationId": "AdminTeamsController_removeMember",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Member removed from staff"
+          },
+          "400": {
+            "description": "userId is not a UUID"
+          },
+          "401": {
+            "description": "Access token missing or invalid"
+          },
+          "403": {
+            "description": "The user is not an admin, or is removing themselves (CANNOT_CHANGE_OWN_ROLE)"
+          },
+          "404": {
+            "description": "No staff member with this id (MEMBER_NOT_FOUND)"
+          },
+          "409": {
+            "description": "The removal would leave no admin (LAST_ADMIN), or the member has open sessions (MEMBER_HAS_OPEN_SESSIONS, details.sessionIds)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a staff member",
+        "tags": [
+          "Admin - Teams"
+        ]
+      }
+    },
     "/admin/teams/invites/{id}": {
       "delete": {
         "description": "Minimum role: ADMIN. Sets revokedAt and keeps the invite in the list.",
@@ -6193,6 +6300,25 @@
           "total",
           "page",
           "limit"
+        ]
+      },
+      "UpdateTeamMemberRoleDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "EDITOR",
+              "REVIEWER",
+              "PUBLISHER",
+              "ADMIN"
+            ],
+            "example": "EDITOR",
+            "description": "The new staff role. To remove someone from staff, use DELETE instead."
+          }
+        },
+        "required": [
+          "role"
         ]
       },
       "TeamMemberDto": {

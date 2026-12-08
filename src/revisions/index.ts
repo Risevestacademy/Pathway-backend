@@ -1,5 +1,6 @@
 export { RevisionsModule } from './revisions.module';
 export {
+  OPEN_SESSION_STATUSES,
   PublishingService,
   decodeCursor,
   displayName,

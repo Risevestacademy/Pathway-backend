@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -9,9 +10,11 @@ import { createHash, randomBytes } from 'crypto';
 import { Prisma, Role } from '../generated/prisma/client';
 import { PrismaService } from '../prisma';
 import { AnalyticsService } from '../analytics';
+import { DomainException } from '../common';
 import { NotificationService } from '../notifications';
+import { UsersService } from '../users';
 import { EnvironmentVariables } from '../config';
-import { InviteStatus } from './teams.constants';
+import { InviteStatus, type StaffRole } from './teams.constants';
 import { GetInvitesQueryDto } from './dto/get-invites-query.dto';
 import { InviteListResponseDto } from './dto/invite-list-response.dto';
 import { RevokeInviteResponseDto } from './dto/revoke-invite-response.dto';
@@ -20,6 +23,7 @@ import { CreateStaffInviteResponseDto } from './dto/create-staff-invite-response
 import {
   GetTeamMembersQueryDto,
   TEAM_MEMBERS_DEFAULT_LIMIT,
+  TeamMemberDto,
   TeamMemberListResponseDto,
 } from './dto/team-members.dto';
 import {
@@ -27,9 +31,10 @@ import {
   TEAM_MEMBERS_CURSOR,
   teamMemberSelect,
   teamMembersWhere,
+  toTeamMember,
   toTeamMemberPage,
 } from './team-members';
-import { decodeCursor } from '../revisions';
+import { decodeCursor, OPEN_SESSION_STATUSES } from '../revisions';
 
 const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -83,6 +88,14 @@ export type InviteClaim =
   | { claimed: true; inviteId: string; role: Role }
   | { claimed: false; reason: InviteClaimFailure };
 
+type RoleChangeFailure =
+  | { reason: 'OWN_ROLE' | 'MEMBER_NOT_FOUND' | 'LAST_ADMIN' }
+  | { reason: 'MEMBER_HAS_OPEN_SESSIONS'; sessionIds: string[] };
+
+type RoleChangeOutcome =
+  | { failure: RoleChangeFailure }
+  | { member: TeamMemberDto; oldRole: Role | null };
+
 @Injectable()
 export class TeamsService {
   private readonly logger = new Logger(TeamsService.name);
@@ -92,6 +105,7 @@ export class TeamsService {
     private readonly analytics: AnalyticsService,
     private readonly notificationService: NotificationService,
     private readonly configService: ConfigService<EnvironmentVariables, true>,
+    private readonly usersService: UsersService,
   ) {}
 
   async createInvite(
@@ -312,6 +326,132 @@ export class TeamsService {
     });
 
     return toTeamMemberPage(rows, limit);
+  }
+
+  async changeMemberRole(
+    actorId: string,
+    targetId: string,
+    role: StaffRole,
+  ): Promise<TeamMemberDto> {
+    return this.setMemberRole(actorId, targetId, role);
+  }
+
+  async removeMember(actorId: string, targetId: string): Promise<void> {
+    await this.setMemberRole(actorId, targetId, Role.USER);
+  }
+
+  private async setMemberRole(
+    actorId: string,
+    targetId: string,
+    newRole: Role,
+  ): Promise<TeamMemberDto> {
+    if (actorId === targetId)
+      return this.rejectRoleChange(actorId, targetId, { reason: 'OWN_ROLE' });
+
+    const outcome = await this.prisma.$transaction(
+      async (tx): Promise<RoleChangeOutcome> => {
+        // Lock the target and all admins, in id order
+        const locked = await tx.$queryRaw<{ id: string; isAdmin: boolean }[]>`
+          SELECT "id", ("role" = 'ADMIN' AND "deletedAt" IS NULL) AS "isAdmin"
+          FROM "User"
+          WHERE "id" = ${targetId} OR ("role" = 'ADMIN' AND "deletedAt" IS NULL)
+          ORDER BY "id"
+          FOR UPDATE`;
+
+        const target = await tx.user.findFirst({
+          where: { id: targetId, ...teamMembersWhere() },
+          select: teamMemberSelect,
+        });
+        if (!target) return { failure: { reason: 'MEMBER_NOT_FOUND' } };
+
+        if (target.role === newRole)
+          return { member: toTeamMember(target), oldRole: null };
+
+        const admins = locked.filter((row) => row.isAdmin).length;
+        if (target.role === Role.ADMIN && admins <= 1)
+          return { failure: { reason: 'LAST_ADMIN' } };
+
+        if (newRole === Role.USER) {
+          const sessions = await tx.revisionSession.findMany({
+            where: {
+              createdById: targetId,
+              status: { in: OPEN_SESSION_STATUSES },
+            },
+            select: { id: true },
+          });
+          if (sessions.length > 0)
+            return {
+              failure: {
+                reason: 'MEMBER_HAS_OPEN_SESSIONS',
+                sessionIds: sessions.map((session) => session.id),
+              },
+            };
+        }
+
+        await this.usersService.updateRole(targetId, newRole, tx);
+        await tx.refreshToken.updateMany({
+          where: { userId: targetId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+
+        return {
+          member: toTeamMember({ ...target, role: newRole }),
+          oldRole: target.role,
+        };
+      },
+    );
+
+    if ('failure' in outcome)
+      return this.rejectRoleChange(actorId, targetId, outcome.failure);
+
+    if (outcome.oldRole)
+      this.logger.log(
+        { actorId, targetId, oldRole: outcome.oldRole, newRole },
+        newRole === Role.USER
+          ? 'Team member removed'
+          : 'Team member role changed',
+      );
+
+    return outcome.member;
+  }
+
+  private rejectRoleChange(
+    actorId: string,
+    targetId: string,
+    failure: RoleChangeFailure,
+  ): never {
+    this.logger.warn(
+      { actorId, targetId, reason: failure.reason },
+      'Team member role change rejected',
+    );
+
+    switch (failure.reason) {
+      case 'OWN_ROLE':
+        throw new DomainException(
+          HttpStatus.FORBIDDEN,
+          'CANNOT_CHANGE_OWN_ROLE',
+          'You cannot change or remove your own role',
+        );
+      case 'MEMBER_NOT_FOUND':
+        throw new DomainException(
+          HttpStatus.NOT_FOUND,
+          'MEMBER_NOT_FOUND',
+          'Team member not found',
+        );
+      case 'LAST_ADMIN':
+        throw new DomainException(
+          HttpStatus.CONFLICT,
+          'LAST_ADMIN',
+          'The team must keep at least one admin',
+        );
+      case 'MEMBER_HAS_OPEN_SESSIONS':
+        throw new DomainException(
+          HttpStatus.CONFLICT,
+          'MEMBER_HAS_OPEN_SESSIONS',
+          'The member has open sessions. They must be discarded or reviewed first.',
+          { sessionIds: failure.sessionIds },
+        );
+    }
   }
 
   async revokeInvite(

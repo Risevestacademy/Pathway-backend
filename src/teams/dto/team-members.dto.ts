@@ -47,6 +47,19 @@ export class GetTeamMembersQueryDto {
   cursor?: string;
 }
 
+export class UpdateTeamMemberRoleDto {
+  @ApiProperty({
+    enum: STAFF_ROLES,
+    example: Role.EDITOR,
+    description:
+      'The new staff role. To remove someone from staff, use DELETE instead.',
+  })
+  @IsIn(STAFF_ROLES, {
+    message: `role must be one of: ${STAFF_ROLES.join(', ')}`,
+  })
+  role!: StaffRole;
+}
+
 export class TeamMemberDto {
   @ApiProperty({ type: String, format: 'uuid' })
   id!: string;
