@@ -29,8 +29,12 @@ import { InviteListResponseDto } from './dto/invite-list-response.dto';
 import { RevokeInviteResponseDto } from './dto/revoke-invite-response.dto';
 import { CreateStaffInviteDto } from './dto/create-staff-invite.dto';
 import { CreateStaffInviteResponseDto } from './dto/create-staff-invite-response.dto';
+import {
+  GetTeamMembersQueryDto,
+  TeamMemberListResponseDto,
+} from './dto/team-members.dto';
 
-@ApiTags('Admin')
+@ApiTags('Admin - Teams')
 @ApiBearerAuth()
 @Controller('admin')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -71,6 +75,26 @@ export class AdminTeamsController {
     @Query() query: GetInvitesQueryDto,
   ): Promise<InviteListResponseDto> {
     return this.teamsService.getInvites(query);
+  }
+
+  @ApiOperation({
+    summary: 'List staff members',
+    description:
+      'Minimum role: ADMIN. Every user whose current role is EDITOR, REVIEWER, PUBLISHER or ADMIN, whether or not they joined through an invite. Deleted accounts are left out. Newest account first. Paginated with an opaque cursor.',
+  })
+  @ApiResponse({ status: 200, type: TeamMemberListResponseDto })
+  @ApiResponse({
+    status: 400,
+    description:
+      'role is not a staff role, the limit is out of range (VALIDATION_ERROR), or the cursor is malformed (INVALID_CURSOR)',
+  })
+  @ApiResponse({ status: 401, description: 'Access token missing or invalid' })
+  @ApiResponse({ status: 403, description: 'The user is not an admin' })
+  @Get('teams/members')
+  async listMembers(
+    @Query() query: GetTeamMembersQueryDto,
+  ): Promise<TeamMemberListResponseDto> {
+    return this.teamsService.listMembers(query);
   }
 
   @ApiOperation({
