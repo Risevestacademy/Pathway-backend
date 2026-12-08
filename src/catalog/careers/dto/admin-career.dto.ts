@@ -92,20 +92,51 @@ export class AdminOutlookDto {
 export class AdminResourceDto {
   @ApiProperty() id: string;
   @ApiProperty() title: string;
+  @ApiProperty({ type: String, nullable: true }) description: string | null;
   @ApiProperty() url: string;
   @ApiProperty({ enum: ResourceType }) type: ResourceType;
   @ApiProperty() provider: string;
   @ApiProperty({ enum: ResourceCostStatus }) costStatus: ResourceCostStatus;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Decimal serialized as a string. Null for a free resource.',
+  })
+  certificationCost: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'USD',
+    description: 'ISO 4217 code, set whenever certificationCost is',
+  })
+  certificationCurrency: string | null;
+  @ApiProperty({
+    description:
+      'Why the resource belongs in the roadmap. Staff only: learner endpoints never return it.',
+  })
+  curationRationale: string;
   @ApiProperty({
     enum: ResourceStatus,
     description: 'Staff also see WITHDRAWN resources.',
   })
   status: ResourceStatus;
   @ApiProperty() lastCheckedDate: Date;
+  @ApiProperty({ type: Number, nullable: true }) estimatedWeeks: number | null;
+  @ApiProperty({
+    type: [String],
+    description: 'What the learner gets from it, in display order.',
+  })
+  outcomes: string[];
 }
 
 export class AdminPathwayStepDto {
   @ApiProperty() id: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The stage the step belongs to, or null for a step with none.',
+  })
+  stageId: string | null;
   @ApiProperty() order: number;
   @ApiProperty() title: string;
   @ApiProperty({ type: String, nullable: true }) description: string | null;
@@ -116,10 +147,22 @@ export class AdminPathwayStepDto {
   @ApiProperty({ type: [AdminResourceDto] }) resources: AdminResourceDto[];
 }
 
+export class AdminPathwayStageDto {
+  @ApiProperty() id: string;
+  @ApiProperty() title: string;
+  @ApiProperty({ type: String, nullable: true }) description: string | null;
+  @ApiProperty() order: number;
+}
+
 export class AdminPathwayDto {
   @ApiProperty() id: string;
   @ApiProperty() title: string;
   @ApiProperty({ type: String, nullable: true }) description: string | null;
+  @ApiProperty({
+    type: [AdminPathwayStageDto],
+    description: 'The pathway stages, in order.',
+  })
+  stages: AdminPathwayStageDto[];
   @ApiProperty({ type: [AdminPathwayStepDto] }) steps: AdminPathwayStepDto[];
 }
 
