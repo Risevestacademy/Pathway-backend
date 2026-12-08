@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import { Role } from '../generated/prisma/client';
 import { PrismaService } from '../prisma';
 
 export interface ActiveSessionUser {
   id: string;
   email: string;
+  role: Role;
   deletedAt: Date | null;
   tokenVersion: number;
 }
@@ -22,6 +24,7 @@ export class UserSessionLookup {
       select: {
         id: true,
         email: true,
+        role: true,
         deletedAt: true,
         tokenVersion: true,
       },

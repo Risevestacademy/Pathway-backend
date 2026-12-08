@@ -72,7 +72,7 @@ export class AdminCareersController {}
 
 `JwtAuthGuard` must come first, because it sets `req.user`, which `RolesGuard` reads. A missing or invalid token gets 401, and an insufficient or unknown role gets 403. State each guarded route's minimum role in its `@ApiOperation` description.
 
-The role is read from the access token, so a role change takes effect only when the user's next access token is issued: at their next token refresh (at most 15 minutes) or login.
+The role is read from the database on every request, not from the access token, so a role change takes effect on the user's next request.
 
 ## API shape
 
