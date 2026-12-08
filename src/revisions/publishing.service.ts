@@ -58,6 +58,11 @@ import {
   ApprovedSessionsResponseDto,
   ApprovedSessionSummaryDto,
 } from './dto/approved-sessions.dto';
+import {
+  SessionReviewDto,
+  SessionReviewsResponseDto,
+} from './dto/session-reviews.dto';
+import { MineSessionsResponseDto } from './dto/mine-sessions.dto';
 
 // ─────────────────────────────────────────────────────────────────────
 // Constants
@@ -67,7 +72,6 @@ import {
 const OPEN_SESSION_STATUSES: RevisionStatus[] = [
   RevisionStatus.DRAFT,
   RevisionStatus.IN_REVIEW,
-  RevisionStatus.CHANGES_REQUESTED,
 ];
 
 const NO_PATHWAY_STEPS = 'NO_PATHWAY_STEPS';
@@ -1524,6 +1528,125 @@ export class PublishingService {
 
       return { sessions: out, nextCursor };
     });
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // Get reviews
+  // ───────────────────────────────────────────────────────────────────
+
+  async getSessionReviews(
+    sessionId: string,
+    actor: Actor,
+  ): Promise<SessionReviewsResponseDto> {
+    const session = await this.prisma.revisionSession.findUnique({
+      where: { id: sessionId },
+      select: { id: true, createdById: true },
+    });
+    if (!session) {
+      throw new DomainException(
+        HttpStatus.NOT_FOUND,
+        'SESSION_NOT_FOUND',
+        'Session not found',
+      );
+    }
+    this.assertCanViewSession(session, actor);
+
+    const reviews = await this.prisma.review.findMany({
+      where: { sessionId: session.id },
+      select: {
+        id: true,
+        decision: true,
+        note: true,
+        createdAt: true,
+        reviewer: {
+          select: { profile: { select: { firstName: true, lastName: true } } },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const formatted: SessionReviewDto[] = reviews.map((r) => {
+      const p = r.reviewer.profile;
+      const reviewer = p
+        ? [p.firstName, p.lastName].filter(Boolean).join(' ') || null
+        : null;
+      return {
+        id: r.id,
+        decision: r.decision as SessionReviewDto['decision'],
+        note: r.note,
+        reviewer,
+        createdAt: r.createdAt,
+      };
+    });
+
+    return {
+      sessionId: session.id,
+      reviews: formatted,
+    };
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // List my sessions
+  // ───────────────────────────────────────────────────────────────────
+
+  async listMySessions(
+    contextType: ContentType,
+    contextId: string,
+    actorUserId: string,
+  ): Promise<MineSessionsResponseDto> {
+    const sessions = await this.prisma.revisionSession.findMany({
+      where: { contextType, contextId, createdById: actorUserId },
+      select: {
+        id: true,
+        status: true,
+        createdAt: true,
+        submittedAt: true,
+        publishedAt: true,
+        _count: { select: { revisions: true } },
+        reviews: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: {
+            decision: true,
+            note: true,
+            createdAt: true,
+            reviewer: {
+              select: {
+                profile: { select: { firstName: true, lastName: true } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return {
+      sessions: sessions.map((s) => {
+        const r = s.reviews[0];
+        const p = r?.reviewer.profile;
+        const reviewer = p
+          ? [p.firstName, p.lastName].filter(Boolean).join(' ') || null
+          : null;
+
+        return {
+          id: s.id,
+          status: s.status,
+          createdAt: s.createdAt,
+          submittedAt: s.submittedAt,
+          publishedAt: s.publishedAt,
+          revisionCount: s._count.revisions,
+          latestReview: r
+            ? {
+                decision: r.decision,
+                note: r.note,
+                reviewer,
+                createdAt: r.createdAt,
+              }
+            : null,
+        };
+      }),
+    };
   }
 
   // ───────────────────────────────────────────────────────────────────

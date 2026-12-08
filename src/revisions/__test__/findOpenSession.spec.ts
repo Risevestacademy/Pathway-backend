@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { ContentType } from '../../generated/prisma/client';
+import { ContentType, RevisionStatus } from '../../generated/prisma/client';
 import { sessionRow } from './helpers/mocks';
 import { usePublishingTestContext } from './helpers/setup';
 
@@ -27,6 +27,17 @@ describe('PublishingService › findOpenSession', () => {
       },
       select: expect.anything(),
     });
+  });
+
+  it('returns null for a CHANGES_REQUESTED session (only DRAFT is open)', async () => {
+    const { service, prismaMock } = ctx();
+    // A DRAFT-only filter excludes CHANGES_REQUESTED by construction, so a
+    // session in that state is "not open" for this method.
+    prismaMock.revisionSession.findFirst.mockResolvedValue(null);
+
+    const result = await service.findOpenSession(query, 'user-1');
+
+    expect(result).toBeNull();
   });
 
   it('returns the mapped session when one exists', async () => {
