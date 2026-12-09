@@ -11,6 +11,7 @@ import type {
   ApplyResult,
   ContentRef,
   DiffContext,
+  LinkSetDeclaration,
   PlanContext,
   RevisionPlan,
   RevisionStrategy,
@@ -40,6 +41,13 @@ export class CareerRevisionStrategy implements RevisionStrategy<CareerSnapshot> 
   readonly contentTypeLabel = 'Career';
   readonly sectionLabel = 'Career Details';
   readonly fieldLabels = CAREER_STRATEGY_FIELD_LABELS;
+  readonly linkSetDeclarations: readonly LinkSetDeclaration[] = [
+    {
+      snapshotField: 'skills',
+      entity: 'SKILL',
+      missingLabel: 'Skill no longer exists',
+    },
+  ];
 
   /**
    * No temp-ID paths. A career snapshot contains only real IDs:
@@ -100,9 +108,9 @@ export class CareerRevisionStrategy implements RevisionStrategy<CareerSnapshot> 
   async diff(
     plan: RevisionPlan,
     snapshot: CareerSnapshot,
-    _ctx: DiffContext,
+    ctx: DiffContext,
   ): Promise<SectionChanges[]> {
-    return careerDiffSections(plan, snapshot);
+    return careerDiffSections(plan, snapshot, ctx);
   }
 
   async apply(

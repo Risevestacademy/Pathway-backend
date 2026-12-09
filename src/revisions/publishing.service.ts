@@ -24,9 +24,11 @@ import {
 import { rewriteTempIds } from './envelope/temp-id';
 import { withoutAnswerKeys } from './envelope/snapshot-redaction';
 import type {
+  LinkSetDeclaration,
   PlanBlocker,
   PlanContext,
   RevisionPlan,
+  RevisionStrategy,
   SectionChanges,
 } from './envelope/strategy.types';
 import type {
@@ -605,6 +607,13 @@ export class PublishingService {
       const allAdvisories: PlanBlocker[] = []; // same shape, different array
       const sections: SectionChanges[] = [];
 
+      const plannedRevisions: Array<{
+        rev: (typeof revisions)[number];
+        strategy: RevisionStrategy;
+        plan: RevisionPlan;
+        current: number;
+      }> = [];
+
       for (const rev of revisions) {
         const strategy = getStrategy(rev.contentType);
         const live = await strategy.loadLive(tx, rev.contentId);
@@ -624,12 +633,26 @@ export class PublishingService {
 
         allBlockers.push(...plan.blockers);
         allAdvisories.push(...plan.advisories);
+        plannedRevisions.push({ rev, strategy, plan, current });
+      }
 
+      const { namesById, missingLabelById } = await this.resolveLinkSetNames(
+        tx,
+        plannedRevisions.map(({ strategy, rev, plan }) => ({
+          strategy,
+          snapshot: rev.snapshot,
+          plan,
+        })),
+      );
+
+      for (const { rev, strategy, plan, current } of plannedRevisions) {
         const sectionChanges = await strategy.diff(plan, rev.snapshot, {
           revisionId: rev.id,
           baseVersion: rev.baseVersion,
           liveVersion: current,
           sessionId: session.id,
+          namesById,
+          missingLabelById,
         });
         sections.push(...sectionChanges);
       }
@@ -2049,6 +2072,108 @@ export class PublishingService {
           `Unhandled session failure: ${code}`,
         );
     }
+  }
+
+  private async resolveLinkSetNames(
+    tx: Prisma.TransactionClient,
+    entries: ReadonlyArray<{
+      strategy: RevisionStrategy;
+      snapshot: unknown;
+      plan: RevisionPlan;
+    }>,
+  ): Promise<{
+    namesById: Map<string, string>;
+    missingLabelById: Map<string, string>;
+  }> {
+    const idsByEntity: Record<LinkSetDeclaration['entity'], Set<string>> = {
+      SKILL: new Set(),
+      RESOURCE: new Set(),
+      CAREER: new Set(),
+    };
+    const missingLabelById = new Map<string, string>();
+
+    const record = (
+      id: string,
+      entity: LinkSetDeclaration['entity'],
+      missingLabel: string,
+    ) => {
+      idsByEntity[entity].add(id);
+      if (!missingLabelById.has(id)) {
+        missingLabelById.set(id, missingLabel);
+      }
+    };
+
+    for (const { strategy, snapshot, plan } of entries) {
+      if (!strategy.linkSetDeclarations?.length) continue;
+
+      if (snapshot && typeof snapshot === 'object') {
+        const snap = snapshot as Record<string, unknown>;
+        for (const decl of strategy.linkSetDeclarations) {
+          const raw = snap[decl.snapshotField];
+          if (!Array.isArray(raw)) continue;
+
+          for (const item of raw) {
+            let id: string | undefined;
+            if (typeof item === 'string') {
+              id = item;
+            } else if (
+              item &&
+              typeof item === 'object' &&
+              typeof (item as { skillId?: unknown }).skillId === 'string'
+            ) {
+              id = (item as { skillId: string }).skillId;
+            }
+            if (id) record(id, decl.entity, decl.missingLabel);
+          }
+        }
+      }
+
+      // Also collect IDs from link/unlink ops so removed items get display names too.
+      const defaultDecl = strategy.linkSetDeclarations[0];
+      for (const op of plan.operations) {
+        if ((op.kind === 'link' || op.kind === 'unlink') && op.entityId) {
+          const decl =
+            strategy.linkSetDeclarations.find(
+              (d) =>
+                (d.entity === 'SKILL' &&
+                  op.section.toLowerCase().includes('skill')) ||
+                (d.entity === 'RESOURCE' &&
+                  op.section.toLowerCase().includes('resource')) ||
+                (d.entity === 'CAREER' &&
+                  op.section.toLowerCase().includes('career')),
+            ) ?? defaultDecl;
+          record(op.entityId, decl.entity, decl.missingLabel);
+        }
+      }
+    }
+
+    const namesById = new Map<string, string>();
+
+    if (idsByEntity.SKILL.size > 0) {
+      const rows = await tx.skill.findMany({
+        where: { id: { in: [...idsByEntity.SKILL] } },
+        select: { id: true, name: true },
+      });
+      for (const r of rows) namesById.set(r.id, r.name);
+    }
+
+    if (idsByEntity.RESOURCE.size > 0) {
+      const rows = await tx.resource.findMany({
+        where: { id: { in: [...idsByEntity.RESOURCE] } },
+        select: { id: true, title: true },
+      });
+      for (const r of rows) namesById.set(r.id, r.title);
+    }
+
+    if (idsByEntity.CAREER.size > 0) {
+      const rows = await tx.career.findMany({
+        where: { id: { in: [...idsByEntity.CAREER] } },
+        select: { id: true, title: true },
+      });
+      for (const r of rows) namesById.set(r.id, r.title);
+    }
+
+    return { namesById, missingLabelById };
   }
 }
 

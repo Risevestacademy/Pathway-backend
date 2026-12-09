@@ -3,6 +3,7 @@ import type {
   ApplyResult,
   ContentRef,
   DiffContext,
+  LinkSetDeclaration,
   PlanContext,
   RevisionPlan,
   RevisionStrategy,
@@ -28,6 +29,7 @@ export class OutlookRevisionStrategy implements RevisionStrategy<OutlookSnapshot
     { path: 'id', kind: 'scalar' },
     { path: 'careerId', kind: 'scalar' },
   ];
+  readonly linkSetDeclarations: readonly LinkSetDeclaration[] = [];
 
   validate(snapshot: OutlookSnapshot): string[] {
     return findSnapshotProblems(snapshot);

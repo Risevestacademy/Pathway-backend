@@ -32,6 +32,7 @@ export const makeFakeStrategy = (
     sectionLabel: 'Career',
     fieldLabels: {},
     ...overrides,
+    linkSetDeclarations: [],
   }) as RevisionStrategy;
 /**
  * Reset a fake strategy's jest.fn() members to the defaults that
@@ -61,6 +62,8 @@ export const resetFakeStrategy = (fake: RevisionStrategy): void => {
   m(fake.nestedRootsTouched).mockReset().mockReturnValue([]);
   m(fake.titleFor).mockReset().mockReturnValue('Untitled');
   (fake as unknown as { tempIdFields: unknown[] }).tempIdFields = [];
+  (fake as unknown as { linkSetDeclarations: unknown[] }).linkSetDeclarations =
+    [];
 };
 
 /** One fake strategy per content type, registered once per test process. */

@@ -3,6 +3,7 @@ import type {
   ApplyResult,
   ContentRef,
   DiffContext,
+  LinkSetDeclaration,
   PlanContext,
   RevisionPlan,
   RevisionStrategy,
@@ -44,6 +45,7 @@ export class QuizQuestionRevisionStrategy implements RevisionStrategy<QuizQuesti
     { path: 'stageId', kind: 'scalar' },
     { path: 'stepId', kind: 'scalar' },
   ];
+  readonly linkSetDeclarations: readonly LinkSetDeclaration[] = [];
 
   validate(snapshot: QuizQuestionSnapshot): string[] {
     return findSnapshotProblems(snapshot);

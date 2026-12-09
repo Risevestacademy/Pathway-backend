@@ -365,6 +365,13 @@ export function runStrategyConformanceTests<TSnapshot, TLive>(options: {
       });
     });
 
+    // ── linkSetDeclarations ────────────────────────────────────────
+    describe('linkSetDeclarations', () => {
+      it('is an array (possibly empty)', () => {
+        expect(Array.isArray(strategy.linkSetDeclarations)).toBe(true);
+      });
+    });
+
     // ── nestedRootsTouched ────────────────────────────────────────
     describe('nestedRootsTouched', () => {
       it('returns an array of content refs (possibly empty)', () => {

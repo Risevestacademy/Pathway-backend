@@ -3,6 +3,7 @@ import type {
   ApplyResult,
   ContentRef,
   DiffContext,
+  LinkSetDeclaration,
   PlanContext,
   RevisionPlan,
   RevisionStrategy,
@@ -34,6 +35,7 @@ export class PathwayRevisionStrategy implements RevisionStrategy<PathwaySnapshot
     { path: 'stageOrder', kind: 'array' },
     { path: 'stepOrder', kind: 'array' },
   ];
+  readonly linkSetDeclarations: readonly LinkSetDeclaration[] = [];
 
   validate(snapshot: PathwaySnapshot): string[] {
     return findSnapshotProblems(snapshot);

@@ -3,6 +3,7 @@ import type {
   ApplyResult,
   ContentRef,
   DiffContext,
+  LinkSetDeclaration,
   PlanContext,
   RevisionPlan,
   RevisionStrategy,
@@ -36,6 +37,18 @@ export class PathwayStepRevisionStrategy implements RevisionStrategy<PathwayStep
     { path: 'id', kind: 'scalar' },
     { path: 'pathwayId', kind: 'scalar' },
     { path: 'stageId', kind: 'scalar' },
+  ];
+  readonly linkSetDeclarations: readonly LinkSetDeclaration[] = [
+    {
+      snapshotField: 'skillIds',
+      entity: 'SKILL',
+      missingLabel: 'Skill no longer exists',
+    },
+    {
+      snapshotField: 'resourceIds',
+      entity: 'RESOURCE',
+      missingLabel: 'Resource no longer exists',
+    },
   ];
 
   validate(snapshot: PathwayStepSnapshot): string[] {
@@ -73,9 +86,9 @@ export class PathwayStepRevisionStrategy implements RevisionStrategy<PathwayStep
   async diff(
     plan: RevisionPlan,
     snapshot: PathwayStepSnapshot,
-    _ctx: DiffContext,
+    ctx: DiffContext,
   ): Promise<SectionChanges[]> {
-    return stepDiffSections(plan, snapshot);
+    return stepDiffSections(plan, snapshot, ctx);
   }
 
   async apply(

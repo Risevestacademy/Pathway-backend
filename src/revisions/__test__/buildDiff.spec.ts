@@ -181,4 +181,83 @@ describe('PublishingService › buildDiff', () => {
       { contextType: 'CAREER', contextId: 'career-1' },
     );
   });
+
+  it('prefetches declared link-set names and passes namesById / missingLabelById to strategy.diff', async () => {
+    const { service, txMock, prismaMock, fakeCareerStrategy } = ctx();
+    (
+      fakeCareerStrategy as unknown as {
+        linkSetDeclarations: Array<{
+          snapshotField: string;
+          entity: 'SKILL' | 'RESOURCE' | 'CAREER';
+          missingLabel: string;
+        }>;
+      }
+    ).linkSetDeclarations = [
+      {
+        snapshotField: 'skills',
+        entity: 'SKILL',
+        missingLabel: 'Skill no longer exists',
+      },
+      {
+        snapshotField: 'resourceIds',
+        entity: 'RESOURCE',
+        missingLabel: 'Resource no longer exists',
+      },
+    ];
+
+    txMock.revisionSession.findUnique.mockResolvedValue(inReviewSession);
+    txMock.contentRevision.findMany.mockResolvedValue([
+      {
+        id: 'rev-1',
+        contentType: 'CAREER',
+        contentId: 'career-1',
+        baseVersion: 0,
+        snapshot: {
+          skills: [{ skillId: 'skill-1' }, { skillId: 'skill-missing' }],
+          resourceIds: ['res-1'],
+        },
+        createdBy: { profile: { firstName: null, lastName: null } },
+      },
+    ]);
+    txMock.contentRevisionPublishEvent.count.mockResolvedValue(0);
+    txMock.skill.findMany.mockResolvedValue([
+      { id: 'skill-1', name: 'Docker' },
+    ]);
+    txMock.resource.findMany.mockResolvedValue([
+      { id: 'res-1', title: 'System Design Primer' },
+    ]);
+    m(fakeCareerStrategy.diff).mockResolvedValue([]);
+    prismaMock.revisionSession.findUniqueOrThrow.mockResolvedValue({
+      createdById: 'creator-1',
+    });
+
+    await service.buildDiff('session-1', {
+      id: 'creator-1',
+      role: Role.EDITOR,
+    });
+
+    expect(txMock.skill.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ['skill-1', 'skill-missing'] } },
+      select: { id: true, name: true },
+    });
+    expect(txMock.resource.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ['res-1'] } },
+      select: { id: true, title: true },
+    });
+
+    const diffCtx = m(fakeCareerStrategy.diff).mock.calls[0][2];
+    expect(diffCtx.namesById).toEqual(
+      new Map([
+        ['skill-1', 'Docker'],
+        ['res-1', 'System Design Primer'],
+      ]),
+    );
+    expect(diffCtx.missingLabelById).toEqual(
+      new Map([
+        ['skill-1', 'Skill no longer exists'],
+        ['skill-missing', 'Skill no longer exists'],
+        ['res-1', 'Resource no longer exists'],
+      ]),
+    );
+  });
 });
