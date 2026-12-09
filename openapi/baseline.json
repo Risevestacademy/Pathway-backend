@@ -4263,6 +4263,54 @@
       }
     },
     "/admin/opportunities/{id}": {
+      "get": {
+        "description": "Staff only (EDITOR or above). Loads a draft, verified or withdrawn listing for the edit form, in the same shape the create and edit endpoints return, with its linked careers, creator and verifier.",
+        "operationId": "AdminOpportunitiesController_getOpportunity",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Opportunity UUID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOpportunityDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed id"
+          },
+          "401": {
+            "description": "Access token missing or invalid"
+          },
+          "403": {
+            "description": "The caller is not staff"
+          },
+          "404": {
+            "description": "Opportunity does not exist (OPPORTUNITY_NOT_FOUND)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get an opportunity in any verification state",
+        "tags": [
+          "Admin Opportunities"
+        ]
+      },
       "patch": {
         "description": "Staff only (EDITOR or above). Field edits only: verification is not editable here, and an edit never changes it. A field that is not sent is left alone. careerIds, when sent, replaces the whole set. Editing a VERIFIED listing re-runs the completeness check and is rejected if the listing would be left incomplete.",
         "operationId": "AdminOpportunitiesController_updateOpportunity",
