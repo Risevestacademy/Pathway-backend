@@ -1,0 +1,34 @@
+
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "commonjs",
+    "moduleResolution": "node10",
+    "ignoreDeprecations": "6.0",
+    "esModuleInterop": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "isolatedModules": true,
+    "declaration": true,
+    "removeComments": true,
+    "allowSyntheticDefaultImports": true,
+    "strict": true,
+    "strictPropertyInitialization": false,
+    "skipLibCheck": true,
+    "rootDir": ".",
+    "outDir": "./dist-openapi"
+  },
+  "include": [
+    "scripts/generate-openapi.ts",
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "src/**/*.spec.ts",
+    "src/**/__test__/**",
+    "src/**/__tests__/**",
+    "test/**/*.ts",
+    "node_modules",
+    "dist",
+    "dist-openapi"
+  ]
+}

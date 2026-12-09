@@ -1,0 +1,1230 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  EDITOR
+  REVIEWER
+  PUBLISHER
+  ADMIN
+}
+
+enum ResourceType {
+  COURSE
+  CERTIFICATION
+  ARTICLE
+  VIDEO
+  BOOK
+}
+
+enum PathwayStepStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum SkillProgressSource {
+  INITIAL_ASSESSMENT
+  STEP_ASSESSMENT
+}
+
+enum AssessmentStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum CareerStatus {
+  DRAFT
+  PUBLISHED
+  RETIRED
+}
+
+enum TargetLevel {
+  STUDENT
+  RECENT_GRAD
+  EARLY_CAREER
+}
+
+enum EducationLevel {
+  SECONDARY_SCHOOL
+  DIPLOMA
+  BACHELOR_IN_PROGRESS
+  BACHELOR
+  MASTERS
+  OTHER
+}
+
+enum InternshipCount {
+  NONE
+  ONE
+  TWO
+  THREE_PLUS
+}
+
+enum ExperienceYears {
+  ZERO
+  UNDER_ONE
+  ONE_TO_TWO
+  THREE_PLUS
+}
+
+enum OutlookType {
+  SALARY
+  EMPLOYMENT_GROWTH
+  DEMAND
+}
+
+enum Demand {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum ResourceCostStatus {
+  FREE
+  PAID
+  UNKNOWN
+}
+
+enum ResourceStatus {
+  ACTIVE
+  WITHDRAWN
+}
+
+enum AuthProvider {
+  GOOGLE
+}
+
+enum FeedbackStatus {
+  NEW
+  UNDER_REVIEW
+  RESOLVED
+}
+
+enum FeedbackCategory {
+  INCORRECT_CONTENT
+  BROKEN_LINK
+  USABILITY
+  OTHER
+}
+
+enum FeedbackSection {
+  CAREER_DETAILS
+  OUTLOOK
+  PATHWAY
+  RESOURCES
+  GENERAL
+}
+
+enum FeedbackPlatform {
+  WEB
+  IOS
+  ANDROID
+}
+
+enum SkillImportance {
+  REQUIRED
+  NICE_TO_HAVE
+}
+
+enum OpportunityType {
+  INTERNSHIP
+  JOB
+  FELLOWSHIP
+  HACKATHON
+  SCHOLARSHIP
+  PROGRAMME
+}
+
+enum OpportunityVerification {
+  DRAFT
+  VERIFIED
+  WITHDRAWN
+}
+
+enum ActivityType {
+  STEP_COMPLETED
+  TASK_COMPLETED
+  QUIZ_PASSED
+  RESOURCE_COMPLETED
+}
+
+enum FeedbackTargetType {
+  CAREER
+  PATHWAY
+  PATHWAY_STAGE
+  PATHWAY_STEP
+  RESOURCE
+  TASK
+  OUTLOOK
+  CERTIFICATION
+  OPPORTUNITY
+  OTHER
+}
+
+enum FeedbackResolution {
+  FIXED
+  NOT_AN_ISSUE
+}
+
+enum UserSkillStatus {
+  HAVE
+  DONT_HAVE
+  NOT_SURE
+}
+
+enum ContentType {
+  CAREER
+  PATHWAY
+  PATHWAY_STAGE
+  PATHWAY_STEP
+  PATHWAY_STEP_TASK
+  RESOURCE
+  SKILL
+  OUTLOOK
+  SOURCE
+  STAGE_QUIZ
+  QUIZ_QUESTION
+}
+
+enum RevisionStatus {
+  DRAFT
+  IN_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  REJECTED
+  PUBLISHED
+}
+
+enum ReviewDecision {
+  APPROVED
+  CHANGES_REQUESTED
+  REJECTED
+}
+
+enum NotificationType {
+  FEEDBACK_REPLIED
+  FEEDBACK_RESOLVED
+  ROADMAP_UPDATED
+}
+
+enum NotificationCategory {
+  ROADMAP_UPDATES
+  NEW_OPENINGS
+  FEEDBACK_REPLIES
+  RESOURCE_LINK_PROBLEMS
+  LEARNING_REMINDERS
+  STREAK_NUDGES
+}
+
+enum NotificationTargetType {
+  CAREER
+  PATHWAY
+  PATHWAY_STAGE
+  PATHWAY_STEP
+  RESOURCE
+  TASK
+  OPPORTUNITY
+  FEEDBACK
+  OTHER
+}
+
+enum DataExportStatus {
+  PENDING
+  BUILDING
+  SENT
+  FAILED
+}
+
+model User {
+  id               String    @id @default(uuid())
+  email            String    @unique
+  passwordHash     String?
+  role             Role      @default(USER)
+  emailVerifiedAt  DateTime?
+  analyticsEnabled Boolean   @default(true)
+  deletedAt        DateTime?
+  tokenVersion     Int       @default(0)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  profile               UserProfile?
+  identities            AuthIdentity[]
+  refreshTokens         RefreshToken[]
+  passwordResetTokens   PasswordResetToken[]
+  passwordResetOtp      PasswordResetOtp[]
+  emailVerificationOtps EmailVerificationOtp[]
+  assessments           Assessment[]
+  userSkills            UserSkill[]
+  pathways              UserPathway[]
+  pathwayProgress       UserPathwayStep[]
+  verifiedSources       Source[]
+  contentRevisions      ContentRevision[]
+  reviews               Review[]
+  staffInvites          StaffInvite[]
+  quizAttempts          QuizAttempt[]
+  publishedCareers      Career[]               @relation("CareerPublishedBy")
+  reviewedCareers       Career[]               @relation("CareerReviewedBy")
+
+  verifiedOpportunities Opportunity[] @relation("OpportunityVerifiedBy")
+  createdOpportunities  Opportunity[] @relation("OpportunityCreatedBy")
+  savedOpportunities    UserSavedOpportunity[]
+
+  userTasks               UserTask[]
+  userTaskChecklistItems  UserTaskChecklistItem[]
+  userResourceCompletions UserResourceCompletion[]
+  savedCareers            UserCareer[]
+  badges                  UserBadge[]
+  activityLedger          ActivityLedger[]
+  feedbackNotes           FeedbackNote[]
+  revisionSessions        RevisionSession[]
+  submittedFeedback       ContentFeedback[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
+  emailChangeOtps         EmailChangeOtp[]
+    dataExportRequests DataExportRequest[]
+  dataExports        DataExport[]
+}
+
+model UserProfile {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  fullName  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  firstName            String?
+  lastName             String?
+  avatarUrl            String? // Cloudinary URL
+  learningGoals        String[]         @default([])
+  weeklyTimeCommitment String?
+  educationLevel       EducationLevel?
+  internshipCount      InternshipCount?
+  experienceYears      ExperienceYears?
+  careerInterests      String[]         @default([])
+  careerStage          TargetLevel?
+
+  institution   String?
+  yearFinished  Int?
+  courseOfStudy String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AuthIdentity {
+  id             String       @id @default(uuid())
+  provider       AuthProvider
+  providerUserId String
+  userId         String
+  createdAt      DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, tokenHash])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasswordResetOtp {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, consumedAt])
+}
+
+model EmailVerificationOtp {
+  id         String    @id @default(uuid())
+  userId     String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model EmailChangeOtp {
+  id          String    @id @default(uuid())
+  userId      String
+  targetEmail String
+  codeHash    String
+  expiresAt   DateTime
+  attempts    Int       @default(0)
+  consumedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Skill {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  careerSkills      CareerSkill[]
+  pathwayStepSkills PathwayStepSkill[]
+  resourceSkills    ResourceSkill[]
+  questions         AssessmentQuestion[]
+  userSkills        UserSkill[]
+  opportunities     OpportunitySkill[]
+}
+
+model Field {
+  id   String @id @default(uuid())
+  name String @unique
+  slug String @unique
+
+  careers Career[]
+}
+
+model Career {
+  id                   String   @id @default(uuid())
+  slug                 String   @unique
+  title                String   @unique
+  description          String // card summary
+  roleSummary          String? // "What the role involves"
+  exampleActivities    String[] // "Example work activities"
+  typicalEducationNote String? // "Degree in computing... or bootcamps/self-study"
+  certificationsNote   String? // "Rarely required. Portfolio matters more."
+  imageUrl             String? // Cloudinary URL
+  iconKey              String?
+
+  fieldId      String
+  field        Field         @relation(fields: [fieldId], references: [id])
+  targetLevels TargetLevel[]
+
+  status        CareerStatus @default(DRAFT)
+  publishedAt   DateTime?
+  publishedById String?
+  reviewedById  String?
+  reviewedAt    DateTime?
+  version       Int          @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  publishedBy   User?               @relation("CareerPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+  reviewedBy    User?               @relation("CareerReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  skills        CareerSkill[]
+  outlook       OutlookData[]
+  pathway       Pathway?
+  userPathways  UserPathway[]
+  feedback      ContentFeedback[]
+  revisions     ContentRevision[]
+  opportunities OpportunityCareer[]
+  resources     CareerResource[]
+  savedByUsers  UserCareer[]
+
+  @@index([fieldId])
+  @@index([publishedById])
+  @@index([reviewedById])
+}
+
+model CareerSkill {
+  careerId   String
+  skillId    String
+  importance SkillImportance @default(REQUIRED)
+
+  career Career @relation(fields: [careerId], references: [id], onDelete: Cascade)
+  skill  Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([careerId, skillId])
+  @@index([skillId])
+}
+
+model OutlookData {
+  id       String @id @default(uuid())
+  careerId String
+  career   Career @relation(fields: [careerId], references: [id], onDelete: Cascade)
+
+  type      OutlookType
+  geography String // "United States", "Lagos, Nigeria"
+  sourceId  String?
+  source    Source?     @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  period    String // "May 2024", "2023–2033", "Q2 2025"
+
+  median          Decimal? @db.Decimal(15, 2)
+  percentile25    Decimal? @db.Decimal(15, 2)
+  percentile75    Decimal? @db.Decimal(15, 2)
+  currency        String?
+  payPeriod       String? // "year" | "month"
+  grossOrNet      String? // "gross" | "net" | "unspecified"
+  experienceLevel String? // "entry-level", "all experience levels"
+
+  // EMPLOYMENT_GROWTH fields
+  baseYear       Int?
+  baseValue      Int? // e.g. 208 (thousands of jobs)
+  projectedYear  Int?
+  projectedValue Int? // e.g. 225
+  growthPercent  Decimal? @db.Decimal(5, 2) // e.g., 8.00 for +8%
+
+  // DEMAND fields
+  demandLevel Demand?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([careerId])
+}
+
+model Pathway {
+  id          String   @id @default(uuid())
+  careerId    String   @unique
+  title       String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  career Career         @relation(fields: [careerId], references: [id], onDelete: Cascade)
+  steps  PathwayStep[]
+  stages PathwayStage[]
+}
+
+model PathwayStage {
+  id          String   @id @default(uuid())
+  pathwayId   String
+  title       String
+  description String?
+  order       Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  quiz    StageQuiz?
+  pathway Pathway       @relation(fields: [pathwayId], references: [id], onDelete: Cascade)
+  steps   PathwayStep[]
+
+  @@unique([pathwayId, order])
+}
+
+model PathwayStep {
+  id                String   @id @default(uuid())
+  pathwayId         String
+  stageId           String?
+  title             String
+  description       String?
+  learningObjective String
+  prerequisites     String?
+  expectedActivity  String
+  order             Int
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  pathway       Pathway               @relation(fields: [pathwayId], references: [id], onDelete: Cascade)
+  stage         PathwayStage?         @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  skills        PathwayStepSkill[]
+  resources     PathwayStepResource[]
+  progress      UserPathwayStep[]
+  assessments   Assessment[]
+  userPathways  UserPathway[]
+  tasks         PathwayStepTask[]
+  quizQuestions QuizQuestion[]
+
+  @@unique([pathwayId, order])
+  @@index([stageId])
+}
+
+model PathwayStepTask {
+  id             String   @id @default(uuid())
+  stepId         String
+  title          String
+  goal           String
+  estimatedWeeks Int?
+  order          Int
+  whatToMake     String[] @default([])
+  hints          String[] @default([])
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  step           PathwayStep                @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  checklistItems PathwayTaskChecklistItem[]
+  resources      PathwayTaskResource[]
+  completions    UserTask[]
+
+  @@unique([stepId, order])
+}
+
+model PathwayTaskChecklistItem {
+  id     String @id @default(uuid())
+  taskId String
+  text   String
+  order  Int
+
+  task       PathwayStepTask         @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userChecks UserTaskChecklistItem[]
+
+  @@unique([taskId, order])
+}
+
+model PathwayTaskResource {
+  taskId     String
+  resourceId String
+  order      Int
+
+  task     PathwayStepTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  resource Resource        @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, resourceId])
+  @@index([resourceId])
+}
+
+model PathwayStepSkill {
+  pathwayStepId String
+  skillId       String
+
+  pathwayStep PathwayStep @relation(fields: [pathwayStepId], references: [id], onDelete: Cascade)
+  skill       Skill       @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([pathwayStepId, skillId])
+  @@index([skillId])
+}
+
+model Resource {
+  id                    String             @id @default(uuid())
+  title                 String
+  description           String?
+  url                   String
+  type                  ResourceType
+  provider              String
+  costStatus            ResourceCostStatus @default(UNKNOWN)
+  certificationCost     Decimal?
+  // ISO 4217 code, set whenever certificationCost is
+  certificationCurrency String?
+  curationRationale     String
+  lastCheckedDate       DateTime
+  status                ResourceStatus     @default(ACTIVE)
+  estimatedWeeks        Int?
+  badgeImageUrl         String?
+  outcomes              String[]           @default([])
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  pathwaySteps    PathwayStepResource[]
+  skills          ResourceSkill[]
+  taskLinks       PathwayTaskResource[]
+  completions     UserResourceCompletion[]
+  careerResources CareerResource[]
+}
+
+model PathwayStepResource {
+  pathwayStepId String
+  resourceId    String
+  usageNote     String?
+
+  pathwayStep PathwayStep @relation(fields: [pathwayStepId], references: [id], onDelete: Cascade)
+  resource    Resource    @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@id([pathwayStepId, resourceId])
+  @@index([resourceId])
+}
+
+model ResourceSkill {
+  resourceId String
+  skillId    String
+
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  skill    Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([resourceId, skillId])
+  @@index([skillId])
+}
+
+model UserPathway {
+  id          String   @id @default(uuid())
+  userId      String
+  careerId    String
+  isActive    Boolean  @default(false)
+  startedAt   DateTime @default(now())
+  startStepId String?
+
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  career    Career       @relation(fields: [careerId], references: [id], onDelete: Cascade)
+  startStep PathwayStep? @relation(fields: [startStepId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, careerId])
+  @@index([startStepId])
+}
+
+model UserPathwayStep {
+  id            String            @id @default(uuid())
+  userId        String
+  pathwayStepId String
+  status        PathwayStepStatus @default(NOT_STARTED)
+  completedAt   DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pathwayStep PathwayStep @relation(fields: [pathwayStepId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, pathwayStepId])
+  @@index([userId])
+}
+
+model UserTask {
+  id          String    @id @default(uuid())
+  userId      String
+  taskId      String
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  user User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task PathwayStepTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, taskId])
+  @@index([taskId])
+}
+
+model UserTaskChecklistItem {
+  id              String   @id @default(uuid())
+  userId          String
+  checklistItemId String
+  checkedAt       DateTime
+
+  user User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item PathwayTaskChecklistItem @relation(fields: [checklistItemId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, checklistItemId])
+  @@index([checklistItemId])
+}
+
+model UserResourceCompletion {
+  id          String   @id @default(uuid())
+  userId      String
+  resourceId  String
+  completedAt DateTime
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, resourceId])
+  @@index([resourceId])
+}
+
+model UserSkill {
+  id         String          @id @default(uuid())
+  userId     String
+  skillId    String
+  status     UserSkillStatus @default(NOT_SURE)
+  rating     Int?
+  onProfile  Boolean         @default(false)
+  assessedAt DateTime?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  user     User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill    Skill               @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  progress UserSkillProgress[]
+
+  @@unique([userId, skillId])
+  @@index([userId])
+}
+
+model UserSkillProgress {
+  id           String              @id @default(uuid())
+  userSkillId  String
+  assessmentId String?
+  rating       Int?
+  source       SkillProgressSource
+  createdAt    DateTime            @default(now())
+
+  userSkill  UserSkill   @relation(fields: [userSkillId], references: [id], onDelete: Cascade)
+  assessment Assessment? @relation(fields: [assessmentId], references: [id], onDelete: SetNull)
+
+  @@index([userSkillId, createdAt])
+}
+
+model Assessment {
+  id            String           @id @default(uuid())
+  userId        String
+  pathwayStepId String?
+  status        AssessmentStatus @default(IN_PROGRESS)
+  startedAt     DateTime         @default(now())
+  completedAt   DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pathwayStep PathwayStep? @relation(fields: [pathwayStepId], references: [id], onDelete: SetNull)
+
+  responses AssessmentResponse[]
+  progress  UserSkillProgress[]
+
+  @@index([userId])
+  @@index([pathwayStepId])
+}
+
+model AssessmentQuestion {
+  id        String   @id @default(uuid())
+  skillId   String
+  question  String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  skill     Skill                @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  responses AssessmentResponse[]
+
+  @@index([skillId])
+}
+
+model AssessmentResponse {
+  id           String   @id @default(uuid())
+  assessmentId String
+  questionId   String
+  rating       Int?
+  createdAt    DateTime @default(now())
+
+  assessment Assessment         @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  question   AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([assessmentId, questionId])
+}
+
+model ContentFeedback {
+  id            String              @id @default(uuid())
+  category      FeedbackCategory
+  section       FeedbackSection     @default(GENERAL)
+  careerId      String?
+  description   String
+  userEmail     String?
+  platform      FeedbackPlatform?
+  status        FeedbackStatus      @default(NEW)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  targetType    FeedbackTargetType? @default(OTHER)
+  targetId      String?
+  resolution    FeedbackResolution?
+  submittedById String?
+
+  notes FeedbackNote[]
+
+  career      Career? @relation(fields: [careerId], references: [id], onDelete: SetNull)
+  submittedBy User?   @relation(fields: [submittedById], references: [id], onDelete: SetNull)
+
+  @@index([targetType, targetId])
+  @@index([careerId])
+  @@index([status])
+  @@index([submittedById])
+}
+
+model Notification {
+  id         String                  @id @default(uuid())
+  userId     String
+  type       NotificationType
+  category   NotificationCategory
+  title      String
+  body       String
+  isRead     Boolean                 @default(false)
+  readAt     DateTime?
+  targetType NotificationTargetType?
+  targetId   String?
+  metadata   Json?
+  createdAt  DateTime                @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@index([userId, createdAt])
+  @@index([targetType, targetId])
+}
+
+model NotificationPreference {
+  id           String               @id @default(uuid())
+  userId       String
+  category     NotificationCategory
+  inAppEnabled Boolean
+  emailEnabled Boolean
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, category])
+}
+
+model Source {
+  id            String    @id @default(uuid())
+  name          String
+  url           String?
+  lastCheckedAt DateTime?
+  verifiedById  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now()) @updatedAt
+
+  verifiedBy User? @relation(fields: [verifiedById], references: [id], onDelete: SetNull)
+
+  outlookData OutlookData[]
+
+  @@index([verifiedById])
+}
+
+model ContentRevision {
+  id          String         @id @default(uuid())
+  contentType ContentType
+  contentId   String
+  sessionId   String?
+  careerId    String?
+  baseVersion Int
+  snapshot    Json
+  status      RevisionStatus @default(DRAFT)
+  createdById String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  publishedAt DateTime?
+
+  career        Career?                       @relation(fields: [careerId], references: [id], onDelete: SetNull)
+  createdBy     User                          @relation(fields: [createdById], references: [id])
+  session       RevisionSession?              @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  reviews       Review[]
+  publishEvents ContentRevisionPublishEvent[]
+
+  @@unique([sessionId, contentType, contentId])
+  @@index([contentType, contentId, status])
+  @@index([careerId])
+  @@index([sessionId])
+  @@index([createdById])
+}
+
+model RevisionSession {
+  id            String         @id @default(uuid())
+  contextType   ContentType
+  contextId     String
+  status        RevisionStatus @default(DRAFT)
+  createdById   String
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  submittedAt   DateTime?
+  approvedAt    DateTime?
+  publishedAt   DateTime?
+  createdCareer Boolean        @default(false)
+
+  createdBy User              @relation(fields: [createdById], references: [id])
+  revisions ContentRevision[]
+  reviews   Review[]
+
+  @@index([contextType, contextId, status])
+  @@index([createdById])
+  @@index([status, approvedAt, id])
+}
+
+model ContentRevisionPublishEvent {
+  id          String      @id @default(uuid())
+  contentType ContentType
+  contentId   String
+  revisionId  String?
+  publishedAt DateTime    @default(now())
+
+  revision ContentRevision? @relation(fields: [revisionId], references: [id], onDelete: SetNull)
+
+  @@index([contentType, contentId, publishedAt])
+}
+
+model Review {
+  id         String         @id @default(uuid())
+  revisionId String?
+  sessionId  String?
+  reviewerId String
+  decision   ReviewDecision
+  note       String?
+  createdAt  DateTime       @default(now())
+
+  revision ContentRevision? @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+  session  RevisionSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  reviewer User             @relation(fields: [reviewerId], references: [id])
+
+  @@index([revisionId])
+  @@index([sessionId])
+  @@index([reviewerId])
+}
+
+model StaffInvite {
+  id          String    @id @default(uuid())
+  email       String
+  role        Role
+  tokenHash   String    @unique
+  invitedById String
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  invitedBy User @relation(fields: [invitedById], references: [id])
+
+  @@index([email])
+  @@index([invitedById])
+}
+
+model Opportunity {
+  id               String                  @id @default(uuid())
+  title            String
+  type             OpportunityType
+  organisation     String
+  isPrivateOrg     Boolean                 @default(false)
+  location         String
+  description      String
+  responsibilities String[]                @default([])
+  audience         String[]                @default([])
+  pay              String?
+  duration         String?
+  startDate        DateTime?
+  applyUrl         String
+  deadline         DateTime?
+  deadlineUnknown  Boolean                 @default(false)
+  verification     OpportunityVerification @default(DRAFT)
+  verifiedById     String?
+  verifiedAt       DateTime?
+  createdById      String?
+  lastCheckedAt    DateTime?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  verifiedBy User? @relation("OpportunityVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+  createdBy  User? @relation("OpportunityCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  careers    OpportunityCareer[]
+  skills     OpportunitySkill[]
+  saves      UserSavedOpportunity[]
+
+  @@index([verification, deadline])
+  @@index([type])
+  @@index([verifiedById])
+  @@index([createdById])
+}
+
+model OpportunityCareer {
+  opportunityId String
+  careerId      String
+
+  opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  career      Career      @relation(fields: [careerId], references: [id], onDelete: Cascade)
+
+  @@id([opportunityId, careerId])
+  @@index([careerId])
+}
+
+model OpportunitySkill {
+  opportunityId String
+  skillId       String
+
+  opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  skill       Skill       @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([opportunityId, skillId])
+  @@index([skillId])
+}
+
+model UserSavedOpportunity {
+  userId        String
+  opportunityId String
+  savedAt       DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@id([userId, opportunityId])
+  @@index([opportunityId])
+}
+
+model UserCareer {
+  userId   String
+  careerId String
+  savedAt  DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  career Career @relation(fields: [careerId], references: [id], onDelete: Cascade)
+
+  @@id([userId, careerId])
+  @@index([careerId])
+}
+
+model CareerResource {
+  careerId   String
+  resourceId String
+
+  career   Career   @relation(fields: [careerId], references: [id], onDelete: Cascade)
+  resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@id([careerId, resourceId])
+  @@index([resourceId])
+}
+
+model Badge {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String
+  iconKey     String?
+  xpThreshold Int
+  createdAt   DateTime @default(now())
+
+  users UserBadge[]
+}
+
+model UserBadge {
+  userId    String
+  badgeId   String
+  awardedAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge Badge @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, badgeId])
+}
+
+model ActivityLedger {
+  id          String       @id @default(uuid())
+  userId      String
+  type        ActivityType
+  referenceId String // The stepId, taskId, or quizId
+  xp          Int
+  createdAt   DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type, referenceId])
+  @@index([userId, createdAt])
+}
+
+model FeedbackNote {
+  id         String   @id @default(uuid())
+  feedbackId String
+  authorId   String
+  body       String
+  createdAt  DateTime @default(now())
+
+  feedback ContentFeedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  // Assuming you have a User relation for the admin author
+  author   User            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([feedbackId])
+}
+
+model StageQuiz {
+  id        String   @id @default(uuid())
+  stageId   String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  stage     PathwayStage   @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  questions QuizQuestion[]
+  attempts  QuizAttempt[]
+
+  @@index([stageId])
+}
+
+model QuizQuestion {
+  id           String   @id @default(uuid())
+  quizId       String
+  prompt       String
+  order        Int
+  correctIndex Int // 0..3, stored server-side; never returned
+  stepId       String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
+
+  quiz    StageQuiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  step    PathwayStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  options QuizOption[]
+
+  @@unique([quizId, order])
+  @@index([stepId])
+}
+
+model QuizOption {
+  id         String       @id @default(uuid())
+  questionId String
+  text       String
+  order      Int // 0..3
+  question   QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, order])
+}
+
+model QuizAttempt {
+  id          String   @id @default(uuid())
+  userId      String
+  stageQuizId String
+  correct     Int
+  total       Int
+  answers     Json     @default("[]")
+  submittedAt DateTime @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stageQuiz StageQuiz @relation(fields: [stageQuizId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, stageQuizId, submittedAt])
+}
+
+model DataExportRequest {
+  id          String    @id @default(uuid())
+  userId      String
+  requestedAt DateTime  @default(now())
+  succeededAt DateTime?
+
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  export DataExport?
+
+  @@index([userId, succeededAt])
+}
+
+model DataExport {
+  id         String           @id @default(uuid())
+  requestId  String           @unique
+  userId     String
+  tokenHash  String?          @unique
+  expiresAt  DateTime?
+  status     DataExportStatus @default(PENDING)
+  file       Bytes?
+  attempts   Int              @default(0)
+  usedAt     DateTime?
+  createdAt  DateTime         @default(now())
+
+  request DataExportRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([expiresAt])
+}

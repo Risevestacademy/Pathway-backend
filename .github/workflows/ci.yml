@@ -1,0 +1,188 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DATABASE_URL: postgresql://pathway_user:pathway_password@localhost:5432/pathway_test?schema=public
+
+jobs:
+  lint:
+    name: Lint and type-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: pathway_test
+          POSTGRES_USER: pathway_user
+          POSTGRES_PASSWORD: pathway_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pathway_user -d pathway_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      NODE_ENV: test
+      PORT: 3000
+      JWT_ACCESS_SECRET: access-secret
+      JWT_ACCESS_EXPIRY: 15m
+      JWT_REFRESH_SECRET: refresh-secret
+      JWT_REFRESH_EXPIRY: 7d
+      MAIL_DRIVER: resend
+      RESEND_API_KEY: test-resend-key
+      MAILERSEND_API_KEY: test-key
+      EMAIL_FROM_ADDRESS: noreply@pathway.dev
+      GOOGLE_CLIENT_IDS: test-client-id.apps.googleusercontent.com
+      ADMIN_EMAIL: admin@pathway.dev
+      ADMIN_PASSWORD: admin-password
+      CLOUDINARY_CLOUD_NAME: test-cloud
+      CLOUDINARY_API_KEY: test-api-key
+      CLOUDINARY_API_SECRET: test-api-secret
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: npm run db:seed
+      - run: npm test
+      - run: npm run test:e2e:ci
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run build
+
+  openapi-breaking-check:
+    name: OpenAPI breaking-change check
+    runs-on: ubuntu-latest
+    env:
+      NODE_ENV: test
+      PORT: 3000
+      JWT_ACCESS_SECRET: access-secret
+      JWT_ACCESS_EXPIRY: 15m
+      JWT_REFRESH_SECRET: refresh-secret
+      JWT_REFRESH_EXPIRY: 7d
+      MAIL_DRIVER: resend
+      RESEND_API_KEY: test-resend-key
+      MAILERSEND_API_KEY: test-key
+      EMAIL_FROM_ADDRESS: noreply@pathway.dev
+      GOOGLE_CLIENT_IDS: test-client-id.apps.googleusercontent.com
+      ADMIN_EMAIL: admin@pathway.dev
+      ADMIN_PASSWORD: admin-password
+      CLOUDINARY_CLOUD_NAME: test-cloud
+      CLOUDINARY_API_KEY: test-api-key
+      CLOUDINARY_API_SECRET: test-api-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run generate:openapi
+
+      - name: Install oasdiff
+        run: |
+          curl -fL -o /tmp/oasdiff.tar.gz https://github.com/oasdiff/oasdiff/releases/download/v1.32.1/oasdiff_1.32.1_linux_amd64.tar.gz
+          tar -xzf /tmp/oasdiff.tar.gz -C /tmp
+          sudo mv /tmp/oasdiff /usr/local/bin/oasdiff
+          oasdiff --version
+
+      - name: Compare against baseline for breaking changes
+        run: oasdiff breaking openapi/baseline.json openapi/current.json --fail-on ERR
+
+  docker-build:
+    name: Build and Push Docker Image
+    runs-on: ubuntu-latest
+    needs: [lint, test, build, openapi-breaking-check]
+    # Build and push images on dev and main; deployment is handled separately.
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata (tags, labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=,format=short
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/dev' }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # --- Hosting-specific step. This is the ONLY part tied to Render.
+      # The image is built and pushed independently of deployment.
+      # Dev publishes :dev, :latest and :<sha>.
+      # Main publishes :main and :<sha>.
+      # Staging deploys automatically; production deployment will be
+      # configured separately after production service setup.
+      - name: Trigger Render staging deploy
+        if: github.ref == 'refs/heads/dev'
+        run: curl -X POST "${{ secrets.DEPLOY_HOOK_URL }}"
+
+      - name: Trigger Render production deploy
+        if: github.ref == 'refs/heads/main'
+        run: curl --fail --silent --show-error -X POST "${{ secrets.PRODUCTION_DEPLOY_HOOK_URL }}"

@@ -1,0 +1,10 @@
+Confirm your new Pathway email address
+
+Use this code to confirm your new email address:
+
+  {{otp}}
+
+The code expires in {{expiresInMinutes}} minutes.
+If you did not request this change, you can safely ignore this email — your address will stay the same.
+
+— Pathway

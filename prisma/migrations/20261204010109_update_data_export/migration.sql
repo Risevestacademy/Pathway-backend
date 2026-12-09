@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "DataExport" ALTER COLUMN "tokenHash" DROP NOT NULL,
+ALTER COLUMN "expiresAt" DROP NOT NULL;
