@@ -33,7 +33,7 @@ import { UpdateFeedbackDto } from './dto/update-feedback.dto';
 import { CreateFeedbackNoteDto } from './dto/create-feedback-note.dto';
 import { FeedbackNoteDto } from './dto/feedback-note.dto';
 
-@ApiTags('Admin')
+@ApiTags('Admin - Feedback')
 @ApiBearerAuth()
 @Controller('admin')
 @UseGuards(JwtAuthGuard, RolesGuard)

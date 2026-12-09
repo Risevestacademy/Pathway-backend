@@ -178,4 +178,70 @@ describe('careerDiffSections', () => {
   it('returns an empty array for an empty plan', () => {
     expect(careerDiffSections(plan([]), snapshot())).toEqual([]);
   });
+
+  it('resolves skill display names from DiffContext.namesById on link/unlink', () => {
+    const sections = careerDiffSections(
+      plan([
+        {
+          kind: 'link',
+          section: 'skills',
+          entityId: 'skill-a',
+          after: { skillId: 'skill-a', importance: 'REQUIRED' },
+        },
+        {
+          kind: 'unlink',
+          section: 'skills',
+          entityId: 'skill-b',
+          before: { skillId: 'skill-b', importance: 'NICE_TO_HAVE' },
+        },
+      ]),
+      snapshot(),
+      {
+        revisionId: 'rev-1',
+        baseVersion: 0,
+        liveVersion: 1,
+        sessionId: 'session-1',
+        namesById: new Map([
+          ['skill-a', 'Docker'],
+          ['skill-b', 'Kubernetes'],
+        ]),
+      },
+    );
+
+    expect(sections).toHaveLength(1);
+    expect(sections[0].section).toBe('skills');
+    expect(sections[0].added).toEqual([{ id: 'skill-a', title: 'Docker' }]);
+    expect(sections[0].removed).toEqual([
+      { id: 'skill-b', title: 'Kubernetes' },
+    ]);
+  });
+
+  it('falls back to missingLabelById when a skill is missing from namesById', () => {
+    const sections = careerDiffSections(
+      plan([
+        {
+          kind: 'link',
+          section: 'skills',
+          entityId: 'skill-missing',
+          after: { skillId: 'skill-missing', importance: 'REQUIRED' },
+        },
+      ]),
+      snapshot(),
+      {
+        revisionId: 'rev-1',
+        baseVersion: 0,
+        liveVersion: 1,
+        sessionId: 'session-1',
+        namesById: new Map(),
+        missingLabelById: new Map([
+          ['skill-missing', 'Skill no longer exists'],
+        ]),
+      },
+    );
+
+    expect(sections).toHaveLength(1);
+    expect(sections[0].added).toEqual([
+      { id: 'skill-missing', title: 'Skill no longer exists' },
+    ]);
+  });
 });

@@ -10,6 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────
 
 import type {
+  DiffContext,
   EntityChange,
   PlanOperation,
   PlanSection,
@@ -28,6 +29,7 @@ import type { CareerSnapshot } from './career.types';
 export function careerDiffSections(
   plan: RevisionPlan,
   snapshot: CareerSnapshot,
+  ctx?: DiffContext,
 ): SectionChanges[] {
   // Bucket operations by section, then fold into a SectionChanges per
   // section. Two updates to the same entity in the same section collapse
@@ -121,7 +123,7 @@ export function careerDiffSections(
         const id = op.entityId ?? '';
         section.added.push({
           id,
-          title: titleForOperation(op, snapshot),
+          title: titleForOperation(op, snapshot, ctx),
         });
         break;
       }
@@ -130,7 +132,7 @@ export function careerDiffSections(
         const id = op.entityId ?? '';
         section.removed.push({
           id,
-          title: titleForOperation(op, snapshot),
+          title: titleForOperation(op, snapshot, ctx),
         });
         break;
       }
@@ -174,9 +176,18 @@ function labelFor(op: PlanOperation): string {
 function titleForOperation(
   op: PlanOperation,
   snapshot: CareerSnapshot,
+  ctx?: DiffContext,
 ): string {
   if (op.section === 'career') {
     return snapshot.career.title;
+  }
+
+  if ((op.kind === 'link' || op.kind === 'unlink') && op.entityId) {
+    return (
+      ctx?.namesById?.get(op.entityId) ??
+      ctx?.missingLabelById?.get(op.entityId) ??
+      op.entityId
+    );
   }
 
   if (isRecord(op.after) && typeof op.after.title === 'string') {

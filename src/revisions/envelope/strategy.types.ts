@@ -218,11 +218,19 @@ export interface MovedEntity {
   toOrder: number;
 }
 
+export interface LinkSetDeclaration {
+  snapshotField: string;
+  entity: 'SKILL' | 'RESOURCE' | 'CAREER';
+  missingLabel: string;
+}
+
 export interface DiffContext {
   revisionId: string;
   baseVersion: number;
   liveVersion: number;
   sessionId: string | null;
+  namesById?: ReadonlyMap<string, string>;
+  missingLabelById?: ReadonlyMap<string, string>;
 }
 
 /**
@@ -396,6 +404,8 @@ export interface RevisionStrategy<TSnapshot = unknown> {
    * declared paths exist in the snapshot type.
    */
   readonly tempIdFields: readonly TempIdField[];
+
+  readonly linkSetDeclarations: readonly LinkSetDeclaration[];
 
   /**
    * Nested content roots whose rows this strategy's `apply` may write.

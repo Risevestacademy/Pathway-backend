@@ -1,4 +1,5 @@
 import type {
+  DiffContext,
   EntityChange,
   PlanSection,
   RevisionPlan,
@@ -25,6 +26,7 @@ const emptySection = (section: PlanSection): SectionChanges => ({
 export function stepDiffSections(
   plan: RevisionPlan,
   snapshot: PathwayStepSnapshot,
+  ctx?: DiffContext,
 ): SectionChanges[] {
   const sections: SectionChanges[] = [];
   const stepSection = emptySection('steps');
@@ -80,7 +82,13 @@ export function stepDiffSections(
     if (links.length === 0) continue;
     const out = emptySection(section);
     for (const op of links) {
-      const ref = { id: op.entityId ?? '', title: op.entityId ?? 'Unknown' };
+      const id = op.entityId ?? '';
+      const title = op.entityId
+        ? (ctx?.namesById?.get(op.entityId) ??
+          ctx?.missingLabelById?.get(op.entityId) ??
+          op.entityId)
+        : 'Unknown';
+      const ref = { id, title };
       if (op.kind === 'link') out.added.push(ref);
       else out.removed.push(ref);
     }

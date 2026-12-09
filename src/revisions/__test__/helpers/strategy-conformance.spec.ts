@@ -3,6 +3,7 @@ import type {
   ApplyResult,
   ContentRef,
   DiffContext,
+  LinkSetDeclaration,
   PlanContext,
   RevisionPlan,
   RevisionStrategy,
@@ -32,6 +33,7 @@ class MockCreateDeleteStrategy implements RevisionStrategy<MockEntity> {
     { path: 'id', kind: 'scalar' },
     { path: 'parentId', kind: 'scalar' },
   ];
+  readonly linkSetDeclarations: readonly LinkSetDeclaration[] = [];
 
   validate(snapshot: MockEntity): string[] {
     if (snapshot.deleted) return [];

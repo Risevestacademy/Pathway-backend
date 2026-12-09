@@ -3,6 +3,7 @@ import type {
   ApplyResult,
   ContentRef,
   DiffContext,
+  LinkSetDeclaration,
   PlanContext,
   RevisionPlan,
   RevisionStrategy,
@@ -26,6 +27,7 @@ export class SourceRevisionStrategy implements RevisionStrategy<SourceSnapshot> 
   readonly tempIdFields: readonly TempIdField[] = [
     { path: 'id', kind: 'scalar' },
   ];
+  readonly linkSetDeclarations: readonly LinkSetDeclaration[] = [];
 
   validate(snapshot: SourceSnapshot): string[] {
     return findSnapshotProblems(snapshot);

@@ -308,6 +308,53 @@ describe('PathwayStepRevisionStrategy', () => {
     it('returns no sections for an empty plan', async () => {
       expect(await strategy.diff(emptyPlan, baseSnapshot(), ctx)).toEqual([]);
     });
+
+    it('resolves skill names, resource titles, and missing labels from DiffContext', async () => {
+      const live = {
+        ...liveFromSnapshot(baseSnapshot()),
+        resources: [{ resourceId: 'res-removed' }],
+      };
+      const snapshot = {
+        ...baseSnapshot(),
+        skillIds: ['skill-a', 'skill-b', 'skill-missing'],
+        resourceIds: ['res-added'],
+      };
+      const plan = strategy.plan(live, snapshot, 0);
+
+      const sections = await strategy.diff(plan, snapshot, {
+        ...ctx,
+        namesById: new Map([
+          ['skill-b', 'Kubernetes'],
+          ['res-added', 'System Design Primer'],
+          ['res-removed', 'Legacy Guide'],
+        ]),
+        missingLabelById: new Map([
+          ['skill-missing', 'Skill no longer exists'],
+        ]),
+      });
+
+      expect(sections).toEqual([
+        {
+          section: 'stepSkills',
+          contentType: 'PATHWAY_STEP',
+          changed: [],
+          added: [
+            { id: 'skill-b', title: 'Kubernetes' },
+            { id: 'skill-missing', title: 'Skill no longer exists' },
+          ],
+          removed: [],
+          moved: [],
+        },
+        {
+          section: 'stepResources',
+          contentType: 'PATHWAY_STEP',
+          changed: [],
+          added: [{ id: 'res-added', title: 'System Design Primer' }],
+          removed: [{ id: 'res-removed', title: 'Legacy Guide' }],
+          moved: [],
+        },
+      ]);
+    });
   });
 
   describe('titleFor', () => {

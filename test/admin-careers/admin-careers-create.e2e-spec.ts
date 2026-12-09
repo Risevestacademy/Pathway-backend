@@ -112,10 +112,17 @@ describe('Admin career create (e2e)', () => {
   });
 
   afterAll(async () => {
+    const testUserIds = Object.values(userIds);
+    await prisma.contentRevision.deleteMany({
+      where: { createdById: { in: testUserIds } },
+    });
+    await prisma.revisionSession.deleteMany({
+      where: { createdById: { in: testUserIds } },
+    });
     await prisma.career.deleteMany({ where: { slug: { startsWith: marker } } });
     await prisma.field.deleteMany({ where: { id: fieldId } });
     await prisma.user.deleteMany({
-      where: { id: { in: Object.values(userIds) } },
+      where: { id: { in: testUserIds } },
     });
     await app.close();
   });
