@@ -21,6 +21,7 @@ async function bootstrap() {
       'http://127.0.0.1:5173',
       'https://path-way.app',
       'https://www.path-way.app',
+      'https://pathway-app-staging.vercel.app/',
     ],
     credentials: true,
   });
