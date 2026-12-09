@@ -182,3 +182,7 @@ jobs:
       - name: Trigger Render staging deploy
         if: github.ref == 'refs/heads/dev'
         run: curl -X POST "${{ secrets.DEPLOY_HOOK_URL }}"
+
+      - name: Trigger Render production deploy
+        if: github.ref == 'refs/heads/main'
+        run: curl --fail --silent --show-error -X POST "${{ secrets.PRODUCTION_DEPLOY_HOOK_URL }}"
