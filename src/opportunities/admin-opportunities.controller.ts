@@ -84,6 +84,27 @@ export class AdminOpportunitiesController {
   }
 
   @ApiOperation({
+    summary: 'Get an opportunity in any verification state',
+    description:
+      'Staff only (EDITOR or above). Loads a draft, verified or withdrawn listing for the edit form, in the same shape the create and edit endpoints return, with its linked careers, creator and verifier.',
+  })
+  @ApiParam({ name: 'id', description: 'Opportunity UUID' })
+  @ApiResponse({ status: 200, type: AdminOpportunityDto })
+  @ApiResponse({ status: 400, description: 'Malformed id' })
+  @ApiResponse({ status: 401, description: 'Access token missing or invalid' })
+  @ApiResponse({ status: 403, description: 'The caller is not staff' })
+  @ApiResponse({
+    status: 404,
+    description: 'Opportunity does not exist (OPPORTUNITY_NOT_FOUND)',
+  })
+  @Get(':id')
+  async getOpportunity(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<AdminOpportunityDto> {
+    return this.adminOpportunitiesService.getOpportunity(id);
+  }
+
+  @ApiOperation({
     summary: 'Edit the fields of an opportunity',
     description:
       'Staff only (EDITOR or above). Field edits only: verification is not editable here, and an edit never changes it. A field that is not sent is left alone. careerIds, when sent, replaces the whole set. Editing a VERIFIED listing re-runs the completeness check and is rejected if the listing would be left incomplete.',

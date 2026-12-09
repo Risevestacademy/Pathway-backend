@@ -62,6 +62,22 @@ export class AdminOpportunitiesService {
     };
   }
 
+  async getOpportunity(id: string): Promise<AdminOpportunityDto> {
+    const row = await this.prisma.opportunity.findUnique({
+      where: { id },
+      select: ADMIN_OPPORTUNITY_SELECT,
+    });
+
+    if (!row)
+      throw new DomainException(
+        HttpStatus.NOT_FOUND,
+        'OPPORTUNITY_NOT_FOUND',
+        'Opportunity not found',
+      );
+
+    return toAdminOpportunity(row, new Date());
+  }
+
   async createOpportunity(
     userId: string,
     dto: CreateOpportunityDto,
