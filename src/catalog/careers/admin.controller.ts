@@ -44,7 +44,7 @@ import {
   GetCareerHistoryQueryDto,
 } from './dto/career-history.dto';
 
-@ApiTags('Admin')
+@ApiTags('Admin - Careers')
 @ApiBearerAuth()
 @Controller('admin')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -55,6 +55,7 @@ export class AdminCareersController {
     summary: 'Create a draft career',
     description:
       'Minimum role: EDITOR. Creates the career in DRAFT at version 1, with its first DRAFT revision (baseVersion 1), in one write. Title and slug are unique, ignoring case.',
+    deprecated: true,
   })
   @ApiResponse({ status: 201, type: CreateCareerResponseDto })
   @ApiResponse({
@@ -80,6 +81,7 @@ export class AdminCareersController {
 
   @ApiOperation({
     summary: 'Delete a never-published draft career',
+    deprecated: true,
     description:
       'Minimum role: ADMIN. Only a DRAFT career that was never published and that no user has saved can be deleted. Its pathway, skills, outlook and revisions are deleted with it.',
   })

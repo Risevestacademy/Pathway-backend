@@ -216,6 +216,14 @@ describe('Admin careers read (e2e)', () => {
   });
 
   afterAll(async () => {
+    if (userIds.length) {
+      await prisma.contentRevision.deleteMany({
+        where: { createdById: { in: userIds } },
+      });
+      await prisma.revisionSession.deleteMany({
+        where: { createdById: { in: userIds } },
+      });
+    }
     const createdCareerIds = Object.values(careerIds);
     if (createdCareerIds.length)
       await prisma.career.deleteMany({
